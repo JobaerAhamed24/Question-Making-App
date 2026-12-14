@@ -136,8 +136,43 @@ export function mapQuestion(value: unknown): Question {
   const answer = relation(row, 'question_answers');
   const options = Array.isArray(row.question_options) ? row.question_options : [];
   const subParts = Array.isArray(row.question_subparts) ? row.question_subparts : [];
+  const rawSerial = row.serial_number;
+  const serialNumber =
+    typeof rawSerial === 'number' && Number.isFinite(rawSerial)
+      ? rawSerial
+      : rawSerial != null && Number.isFinite(Number(rawSerial))
+      ? Number(rawSerial)
+      : undefined;
+  const rawYear = row.exam_year;
+  const boardYear =
+    typeof rawYear === 'number' && Number.isFinite(rawYear)
+      ? rawYear
+      : rawYear != null && Number.isFinite(Number(rawYear))
+      ? Number(rawYear)
+      : undefined;
+
   return {
     id: String(row.id ?? ''),
+    serialNumber,
+    domain: row.domain === 'admission' ? 'admission' : 'academic',
+    admissionCategory:
+      row.admission_category === 'university' ||
+      row.admission_category === 'engineering' ||
+      row.admission_category === 'medical'
+        ? row.admission_category
+        : undefined,
+    institutionId: typeof row.institution_id === 'string' ? row.institution_id : undefined,
+    admissionSubjectId:
+      typeof row.admission_subject_id === 'string' ? row.admission_subject_id : undefined,
+    admissionTopicId:
+      typeof row.admission_topic_id === 'string' ? row.admission_topic_id : undefined,
+    board: typeof row.education_board === 'string' ? (row.education_board as Question['board']) : undefined,
+    boardYear,
+    approvalStatus:
+      row.approval_status === 'pending_ai' || row.approval_status === 'rejected'
+        ? row.approval_status
+        : 'approved',
+    isAiGenerated: Boolean(row.is_ai_generated),
     classId: String(row.class_id ?? ''),
     groupId: typeof row.group_id === 'string' ? row.group_id : null,
     subjectId: String(row.subject_id ?? ''),
@@ -154,8 +189,8 @@ export function mapQuestion(value: unknown): Question {
     equationLatex: typeof row.equation_latex === 'string' ? row.equation_latex : undefined,
     imageUrl: typeof row.question_image === 'string' ? row.question_image : undefined,
     imageCaption: typeof row.image_caption === 'string' ? row.image_caption : undefined,
-    options: options.length ? options.map(mapOption) : undefined,
-    subParts: subParts.length ? subParts.map(mapSubPart) : undefined,
+    options: options.length ? options.sort((a, b) => Number(asRow(a).sort_order ?? 0) - Number(asRow(b).sort_order ?? 0)).map(mapOption) : undefined,
+    subParts: subParts.length ? subParts.sort((a, b) => Number(asRow(a).sort_order ?? 0) - Number(asRow(b).sort_order ?? 0)).map(mapSubPart) : undefined,
     correctAnswerText: typeof answer.correct_answer_text === 'string' ? answer.correct_answer_text : undefined,
     explanation: typeof answer.explanation === 'string' ? answer.explanation : undefined,
     createdAt: String(row.created_at ?? ''),

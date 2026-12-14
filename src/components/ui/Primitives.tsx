@@ -71,17 +71,31 @@ export function Card({
 
 interface FormFieldProps {
   label: string;
-  htmlFor: string;
+  htmlFor?: string;
   error?: string;
   hint?: string;
   required?: boolean;
+  compact?: boolean;
+  className?: string;
   children: React.ReactNode;
 }
 
-export function FormField({ label, htmlFor, error, hint, required, children }: FormFieldProps) {
+export function FormField({
+  label,
+  htmlFor,
+  error,
+  hint,
+  required,
+  compact = false,
+  className = '',
+  children,
+}: FormFieldProps) {
   return (
-    <div className="space-y-1.5">
-      <label htmlFor={htmlFor} className="block text-sm font-medium text-[#E5E0D5]">
+    <div className={`${compact ? 'space-y-1' : 'space-y-1.5'} ${className}`}>
+      <label
+        htmlFor={htmlFor}
+        className={`block font-medium text-[#E5E0D5] ${compact ? 'text-xs' : 'text-sm'}`}
+      >
         {label}
         {required && <span className="ml-1 text-[#E6C16E]">*</span>}
       </label>
@@ -182,6 +196,7 @@ export function Modal({
   description,
   children,
   maxWidth = 'max-w-lg',
+  compact = false,
 }: {
   open: boolean;
   onClose: () => void;
@@ -189,6 +204,7 @@ export function Modal({
   description?: string;
   children: React.ReactNode;
   maxWidth?: string;
+  compact?: boolean;
 }) {
   useEffect(() => {
     if (!open) return;
@@ -203,17 +219,28 @@ export function Modal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4"
+      className={`fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm ${
+        compact ? 'p-2 sm:p-3' : 'p-4'
+      }`}
       role="dialog"
       aria-modal="true"
       aria-labelledby="modal-title"
     >
       <div
-        className={`w-full ${maxWidth} max-h-[90vh] overflow-y-auto rounded-xl border border-[#D4A853]/35 bg-[#0E1117] text-[#F3EEE3] shadow-2xl`}
+        className={`w-full ${maxWidth} ${
+          compact ? 'max-h-[82vh]' : 'max-h-[90vh]'
+        } overflow-y-auto rounded-xl border border-[#D4A853]/35 bg-[#0E1117] text-[#F3EEE3] shadow-2xl`}
       >
-        <div className="flex items-start justify-between gap-4 border-b border-[#D4A853]/20 px-6 py-4">
+        <div
+          className={`flex items-start justify-between gap-3 border-b border-[#D4A853]/20 ${
+            compact ? 'px-3.5 py-2' : 'px-6 py-4'
+          }`}
+        >
           <div>
-            <h2 id="modal-title" className="text-lg font-semibold text-[#F5EFE2]">
+            <h2
+              id="modal-title"
+              className={`${compact ? 'text-sm' : 'text-lg'} font-semibold text-[#F5EFE2]`}
+            >
               {title}
             </h2>
             {description && <p className="mt-1 text-sm text-[#A5AEBD]">{description}</p>}
@@ -222,12 +249,12 @@ export function Modal({
             type="button"
             onClick={onClose}
             aria-label={`${title} বন্ধ করুন`}
-            className="rounded-lg p-1.5 text-[#8C95A4] hover:bg-white/10 hover:text-[#F3EEE3] cursor-pointer"
+            className="rounded-lg p-1 text-[#8C95A4] hover:bg-white/10 hover:text-[#F3EEE3] cursor-pointer"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
-        <div className="px-6 py-5">{children}</div>
+        <div className={compact ? 'px-3.5 py-2.5' : 'px-6 py-5'}>{children}</div>
       </div>
     </div>
   );

@@ -1,4 +1,5 @@
 import type { AppDatabaseState } from '../data/seedData';
+import { findDuplicateSubject, inferEducationLevel } from '../data/curriculumData';
 import {
   canUserAccessQuestion,
   canUserAddQuestionToPaper,
@@ -34,6 +35,8 @@ import { questionService } from './questionService';
 import { subscriptionService } from './subscriptionService';
 import { authService } from './authService';
 import { favoriteService } from './favoriteService';
+import { isSupabaseConfigured } from '../lib/supabaseClient';
+import { getNextQuestionSerial, mockDb } from '../lib/mockDb';
 import { paperService, type GenerateCustomPaperInput } from './paperService';
 import { paymentService } from './paymentService';
 import { userService } from './userService';
@@ -88,6 +91,7 @@ function createInitialEmptyPublicStore(): BootstrapPayload {
 
 let store: BootstrapPayload = createInitialEmptyPublicStore();
 let syncListener: (() => void) | null = null;
+let syncErrorListener: ((err: unknown) => void) | null = null;
 
 function uid(prefix: string): string {
   return `${prefix}-${Math.random().toString(36).slice(2, 8)}-${Date.now().toString(36)}`;
@@ -111,6 +115,7 @@ function runWriteThrough(fn: () => Promise<unknown>): void {
     .then(() => notifySync())
     .catch((err) => {
       console.error('Backend sync failed:', err);
+      if (syncErrorListener) syncErrorListener(err);
       // Re-hydrate from Supabase so local UI state stays aligned with persisted data.
       questionBankService.hydrateFromServer().then(() => notifySync()).catch(() => undefined);
     });
@@ -119,6 +124,10 @@ function runWriteThrough(fn: () => Promise<unknown>): void {
 export const questionBankService = {
   setSyncListener(listener: (() => void) | null): void {
     syncListener = listener;
+  },
+
+  setSyncErrorListener(listener: ((err: unknown) => void) | null): void {
+    syncErrorListener = listener;
   },
 
   async hydrateFromServer(): Promise<UserProfile | null> {
@@ -144,7 +153,7 @@ export const questionBankService = {
       paperService.listMyPapers(),
       paperService.listMyExports(),
       paymentService.getMyPayments(),
-      questionService.listPaginatedQuestions({ page: 1, pageSize: 100 }),
+      questionService.listPaginatedQuestions({ page: 1, pageSize: 5000 }),
       user.role === 'admin' ? adminService.getSnapshot() : Promise.resolve(null),
     ]);
     const permittedClassIds = user.role === 'admin'
@@ -180,6 +189,13 @@ export const questionBankService = {
     return user;
   },
 
+  async enterQuickAdmin(): Promise<UserProfile> {
+    const { user } = await authService.loginAsQuickAdmin();
+    await this.hydrateFromServer();
+    notifySync();
+    return user;
+  },
+
   async register(input: {
     fullName: string;
     email: string;
@@ -202,7 +218,16 @@ export const questionBankService = {
 
   async updateProfile(
     _userId: string,
-    patch: { fullName: string; phone: string; institution?: string; preferredLanguage: 'en' | 'bn' }
+    patch: {
+      fullName: string;
+      phone: string;
+      institution?: string;
+      classId?: string;
+      avatarUrl?: string;
+      bio?: string;
+      privacySettings?: UserProfile['privacySettings'];
+      preferredLanguage: 'en' | 'bn';
+    }
   ): Promise<UserProfile> {
     const { user } = await userService.updateMyProfile(patch);
     store.user = user;
@@ -261,6 +286,24 @@ export const questionBankService = {
       return store.adminSnapshot ? store.adminSnapshot.questions : store.questions;
     }
     return store.questions.filter((q) => q.status === 'published' && permitted.includes(q.classId));
+  },
+
+  listAllPublishedQuestions(): Question[] {
+    const byId = new Map<string, Question>();
+    const addPublished = (list?: Question[]) => {
+      if (!list) return;
+      list.forEach((q) => {
+        if (q.status === 'published' && !byId.has(q.id)) {
+          byId.set(q.id, q);
+        }
+      });
+    };
+    addPublished(store.adminSnapshot?.questions);
+    addPublished(store.questions);
+    if (!isSupabaseConfigured) {
+      addPublished(mockDb.getState().questions);
+    }
+    return Array.from(byId.values());
   },
 
   getQuestionByIdForUser(
@@ -397,7 +440,7 @@ export const questionBankService = {
       updatedAt: now,
     };
     store.papers = [created, ...store.papers];
-    runWriteThrough(() => paperService.savePaper(input));
+    runWriteThrough(() => paperService.savePaper(isSupabaseConfigured ? input : { ...input, id: created.id }));
     return created;
   },
 
@@ -581,11 +624,28 @@ export const questionBankService = {
 
   adminAddClass(admin: UserProfile, input: Omit<AcademicClass, 'id'>): AcademicClass {
     assertAdmin(admin);
-    const item: AcademicClass = { ...input, id: uid('cls') };
+    const item: AcademicClass = {
+      ...input,
+      educationLevel: input.educationLevel ?? inferEducationLevel(input.levelOrder),
+      id: uid('cls'),
+    };
     store.adminSnapshot?.classes.push(item);
     store.academic.classes.push(item);
+    if (item.isActive) store.publicData.classes.push(item);
     runWriteThrough(() => adminService.addClass(input));
     return item;
+  },
+
+  adminToggleClassStatus(admin: UserProfile, classId: string, isActive: boolean): void {
+    assertAdmin(admin);
+    const update = (arr?: AcademicClass[]) => {
+      const target = arr?.find((c) => c.id === classId);
+      if (target) target.isActive = isActive;
+    };
+    update(store.adminSnapshot?.classes);
+    update(store.academic.classes);
+    store.publicData.classes = store.academic.classes.filter((c) => c.isActive);
+    runWriteThrough(() => adminService.toggleClassStatus(classId, isActive));
   },
 
   adminAddGroup(admin: UserProfile, input: Omit<AcademicGroup, 'id'>): AcademicGroup {
@@ -599,11 +659,44 @@ export const questionBankService = {
 
   adminAddSubject(admin: UserProfile, input: Omit<Subject, 'id'>): Subject {
     assertAdmin(admin);
+    const dup = findDuplicateSubject(store.academic.subjects, input);
+    if (dup) {
+      throw new Error(`একই শ্রেণি ও বিভাগে "${dup.nameBn}" (${dup.code}) বিষয়টি ইতিমধ্যে রয়েছে।`);
+    }
     const item: Subject = { ...input, id: uid('sub') };
     store.adminSnapshot?.subjects.push(item);
     store.academic.subjects.push(item);
+    if (item.isActive) store.publicData.subjects.push(item);
     runWriteThrough(() => adminService.addSubject(input));
     return item;
+  },
+
+  adminUpdateSubject(admin: UserProfile, subject: Subject): Subject {
+    assertAdmin(admin);
+    const dup = findDuplicateSubject(store.academic.subjects, subject);
+    if (dup) {
+      throw new Error(`একই শ্রেণি ও বিভাগে "${dup.nameBn}" (${dup.code}) বিষয়টি ইতিমধ্যে রয়েছে।`);
+    }
+    const applyUpdate = (arr?: Subject[]) => {
+      if (!arr) return;
+      const idx = arr.findIndex((s) => s.id === subject.id);
+      if (idx !== -1) arr[idx] = subject;
+    };
+    applyUpdate(store.adminSnapshot?.subjects);
+    applyUpdate(store.academic.subjects);
+    store.publicData.subjects = store.academic.subjects.filter((s) => s.isActive);
+    runWriteThrough(() => adminService.updateSubject(subject));
+    return subject;
+  },
+
+  adminDeleteSubject(admin: UserProfile, subjectId: string): void {
+    assertAdmin(admin);
+    if (store.adminSnapshot) {
+      store.adminSnapshot.subjects = store.adminSnapshot.subjects.filter((s) => s.id !== subjectId);
+    }
+    store.academic.subjects = store.academic.subjects.filter((s) => s.id !== subjectId);
+    store.publicData.subjects = store.academic.subjects.filter((s) => s.isActive);
+    runWriteThrough(() => adminService.deleteSubject(subjectId));
   },
 
   adminAddChapter(admin: UserProfile, input: Omit<Chapter, 'id'>): Chapter {
@@ -624,16 +717,30 @@ export const questionBankService = {
     return item;
   },
 
+  getNextQuestionSerialNumber(admin?: UserProfile | null): number {
+    const pool =
+      admin?.role === 'admin' && store.adminSnapshot
+        ? store.adminSnapshot.questions
+        : store.questions;
+    return getNextQuestionSerial(pool);
+  },
+
   adminSaveQuestion(
     admin: UserProfile,
     input: Omit<Question, 'id' | 'createdAt' | 'updatedAt'> & { id?: string }
   ): Question {
     assertAdmin(admin);
     const now = new Date().toISOString();
+    const pool = store.adminSnapshot ? store.adminSnapshot.questions : store.questions;
+    const existingItem = input.id ? pool.find((item) => item.id === input.id) : undefined;
+    const serialNumber =
+      existingItem?.serialNumber ?? input.serialNumber ?? getNextQuestionSerial(pool);
+
     const q: Question = {
       ...input,
       id: input.id || uid('q'),
-      createdAt: now,
+      serialNumber,
+      createdAt: existingItem?.createdAt || now,
       updatedAt: now,
     };
     if (store.adminSnapshot) {
@@ -641,7 +748,12 @@ export const questionBankService = {
       if (idx !== -1) store.adminSnapshot.questions[idx] = q;
       else store.adminSnapshot.questions.unshift(q);
     }
-    runWriteThrough(() => adminService.saveQuestion(input));
+    const qIdx = store.questions.findIndex((item) => item.id === q.id);
+    if (qIdx !== -1) store.questions[qIdx] = q;
+    else store.questions.unshift(q);
+    runWriteThrough(() =>
+      adminService.saveQuestion({ ...input, id: q.id, serialNumber })
+    );
     return q;
   },
 
@@ -660,11 +772,32 @@ export const questionBankService = {
   ): number {
     assertAdmin(admin);
     const now = new Date().toISOString();
-    const created = items.map((q) => ({ ...q, id: uid('q'), createdAt: now, updatedAt: now }));
+    const pool = store.adminSnapshot ? store.adminSnapshot.questions : store.questions;
+    let nextSerial = getNextQuestionSerial(pool);
+
+    const created = items.map((q) => {
+      const serialNumber =
+        typeof q.serialNumber === 'number' && Number.isFinite(q.serialNumber)
+          ? q.serialNumber
+          : nextSerial++;
+      if (serialNumber >= nextSerial) nextSerial = serialNumber + 1;
+      return {
+        ...q,
+        id: uid('q'),
+        serialNumber,
+        createdAt: now,
+        updatedAt: now,
+      };
+    });
+
+    const reversedBatch = [...created].reverse();
     if (store.adminSnapshot) {
-      store.adminSnapshot.questions.unshift(...created);
+      store.adminSnapshot.questions.unshift(...reversedBatch);
     }
-    runWriteThrough(() => adminService.bulkImportQuestions(items));
+    store.questions.unshift(...reversedBatch);
+    runWriteThrough(() =>
+      adminService.bulkImportQuestions(created)
+    );
     return created.length;
   },
 
@@ -676,7 +809,7 @@ export const questionBankService = {
       if (idx !== -1) store.adminSnapshot.plans[idx] = plan;
       else store.adminSnapshot.plans.push(plan);
     }
-    runWriteThrough(() => adminService.savePlan(input));
+    runWriteThrough(() => adminService.savePlan(isSupabaseConfigured ? input : { ...input, id: plan.id }));
     return plan;
   },
 
@@ -691,7 +824,7 @@ export const questionBankService = {
       if (idx !== -1) store.adminSnapshot.paymentMethods[idx] = pm;
       else store.adminSnapshot.paymentMethods.push(pm);
     }
-    runWriteThrough(() => adminService.savePaymentMethod(input));
+    runWriteThrough(() => adminService.savePaymentMethod(isSupabaseConfigured ? input : { ...input, id: pm.id }));
     return pm;
   },
 
@@ -724,7 +857,7 @@ export const questionBankService = {
     assertAdmin(admin);
     const notice: Notice = { ...input, id: input.id || uid('not'), createdAt: new Date().toISOString() };
     store.adminSnapshot?.notices.unshift(notice);
-    runWriteThrough(() => adminService.saveNotice(input));
+    runWriteThrough(() => adminService.saveNotice(isSupabaseConfigured ? input : { ...input, id: notice.id }));
     return notice;
   },
 
@@ -732,7 +865,7 @@ export const questionBankService = {
     assertAdmin(admin);
     const faq: FaqItem = { ...input, id: input.id || uid('faq') };
     store.adminSnapshot?.faqs.push(faq);
-    runWriteThrough(() => adminService.saveFaq(input));
+    runWriteThrough(() => adminService.saveFaq(isSupabaseConfigured ? input : { ...input, id: faq.id }));
     return faq;
   },
 
