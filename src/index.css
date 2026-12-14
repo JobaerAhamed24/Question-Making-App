@@ -2,15 +2,15 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
-  --font-display: var(--site-font-family, "Hind Siliguri", ui-sans-serif, system-ui, -apple-system, sans-serif);
-  --font-sans: var(--site-font-family, "Hind Siliguri", ui-sans-serif, system-ui, -apple-system, sans-serif);
-  --font-bangla: var(--site-font-family, "Hind Siliguri", ui-sans-serif, system-ui, -apple-system, sans-serif);
-  --font-mono: "JetBrains Mono", var(--site-font-family, "Hind Siliguri"), ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-display: var(--site-font-family, "Noto Sans Bengali", ui-sans-serif, system-ui, -apple-system, sans-serif);
+  --font-sans: var(--site-font-family, "Noto Sans Bengali", ui-sans-serif, system-ui, -apple-system, sans-serif);
+  --font-bangla: var(--site-font-family, "Noto Sans Bengali", ui-sans-serif, system-ui, -apple-system, sans-serif);
+  --font-mono: "JetBrains Mono", var(--site-font-family, "Noto Sans Bengali"), ui-monospace, SFMono-Regular, Menlo, monospace;
 
-  /* Enlarged small text scale for crisp Bengali legibility across the whole site */
-  --text-xs: 0.875rem;
-  --text-xs--line-height: 1.45;
-  --text-sm: 0.95rem;
+  /* Generous, comfortable text scale for crisp Bengali readability at 100% zoom */
+  --text-xs: 0.9rem;
+  --text-xs--line-height: 1.48;
+  --text-sm: 0.975rem;
   --text-sm--line-height: 1.55;
 
   --color-canvas: #0B1A33;
@@ -29,7 +29,7 @@
    CUSTOM THEME PRESETS (Dynamic CSS Variables for Dark + Light Mode)
    ===================================================================== */
 :root {
-  --site-font-family: "Hind Siliguri", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --site-font-family: "Noto Sans Bengali", ui-sans-serif, system-ui, -apple-system, sans-serif;
   --ui-font-scale: 1;
 
   /* Default: Apex Academy — Deep Oxford Navy + Crisp White + Academic Orange */
@@ -195,6 +195,9 @@
     background-color: var(--theme-canvas-dark);
     color-scheme: dark;
     scroll-behavior: smooth;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
   }
 
   body,
@@ -243,26 +246,26 @@
 }
 
 /* =====================================================================
-   SLIGHTLY LARGER SMALL TEXT UTILITIES (Better Bengali Legibility)
+   ENLARGED SMALL TEXT UTILITIES (High Legibility for Bengali Scripts)
    ===================================================================== */
 .text-\[10px\] {
-  font-size: 0.78rem;
-  line-height: 1.35;
-}
-
-.text-\[11px\] {
-  font-size: 0.83rem;
+  font-size: 0.82rem;
   line-height: 1.4;
 }
 
-.text-\[12px\] {
-  font-size: 0.88rem;
+.text-\[11px\] {
+  font-size: 0.875rem;
   line-height: 1.45;
 }
 
+.text-\[12px\] {
+  font-size: 0.92rem;
+  line-height: 1.48;
+}
+
 .text-\[13px\] {
-  font-size: 0.93rem;
-  line-height: 1.5;
+  font-size: 0.96rem;
+  line-height: 1.52;
 }
 
 /* Section divider line adapting to active theme */
@@ -930,6 +933,12 @@ html.light[data-theme-preset="apex-academy"] .obsidian-card-interactive .bg-\[\#
   text-wrap: balance;
 }
 
+@media screen and (max-width: 639px) {
+  .print-paper-sheet {
+    padding: 14px !important;
+  }
+}
+
 /* Print / PDF export rules for Question Paper Preview & OMR Sheet (always crisp ink on white paper) */
 @media print {
   @page {
@@ -956,6 +965,8 @@ html.light[data-theme-preset="apex-academy"] .obsidian-card-interactive .bg-\[\#
     padding: 0 !important;
     max-width: 100% !important;
     width: 100% !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
   }
 
   .print-page-break {
@@ -975,7 +986,8 @@ html.light[data-theme-preset="apex-academy"] .obsidian-card-interactive .bg-\[\#
   .print-slide-page {
     break-after: page;
     page-break-after: always;
-    width: 100vw !important;
-    height: 100vh !important;
+    width: 100% !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
   }
 }

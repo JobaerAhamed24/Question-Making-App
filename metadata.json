@@ -2,5 +2,5 @@
   "name": "QuestionBank",
   "description": "Class-based subscription educational Question Bank and Exam Question Paper Generator platform supporting English and Bengali curricula.",
   "requestFramePermissions": [],
-  "majorCapabilities": []
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

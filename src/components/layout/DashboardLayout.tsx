@@ -3,9 +3,12 @@ import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-do
 import {
   ChevronLeft,
   ChevronRight,
+  Home,
+  LogIn,
   LogOut,
   Menu,
   Moon,
+  ShieldCheck,
   Sun,
   X,
 } from 'lucide-react';
@@ -51,7 +54,7 @@ export function DashboardLayout({
   homePath: string;
   variant?: 'student' | 'admin';
 }) {
-  const { user, logout } = useAuth();
+  const { user, logout, enterQuickAdmin } = useAuth();
   const { theme, toggleTheme } = useTheme();
   const { pushToast } = useToast();
   const navigate = useNavigate();
@@ -59,16 +62,39 @@ export function DashboardLayout({
 
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [enteringAdmin, setEnteringAdmin] = useState(false);
 
   const isStudentTheme = variant === 'student';
+  const isAdminArea = location.pathname.startsWith('/admin');
 
   const handleLogout = async () => {
     await logout();
-    pushToast({ title: 'লগআউট সম্পন্ন হয়েছে', description: 'আপনার সেশন সফলভাবে বন্ধ হয়েছে।', variant: 'info' });
+    pushToast({ title: 'লগআউট সম্পন্ন হয়েছে', description: 'আপনার সেশন সফলভাবে বন্ধ হয়েছে।', variant: 'info' });
     navigate('/login');
   };
 
+  const handleAdminSwitch = async () => {
+    if (isAdminArea) {
+      navigate('/academic');
+      return;
+    }
+    if (user?.role === 'admin') {
+      navigate('/admin');
+      return;
+    }
+    if (enteringAdmin) return;
+    setEnteringAdmin(true);
+    try {
+      await enterQuickAdmin();
+      navigate('/admin');
+    } finally {
+      setEnteringAdmin(false);
+    }
+  };
+
   const segments = location.pathname.split('/').filter(Boolean);
+  const breadcrumbSegments =
+    segments[0] === 'dashboard' || segments[0] === 'admin' ? segments.slice(1) : segments;
 
   const groupedItems = navItems.reduce<Array<{ group: string; items: SidebarNavItem[] }>>((acc, item) => {
     const groupName = item.group || 'নেভিগেশন';
@@ -81,26 +107,27 @@ export function DashboardLayout({
     return acc;
   }, []);
 
-  const userInitial = (user?.fullName || 'প').trim().charAt(0).toUpperCase();
+  const displayName = user?.fullName || 'শিক্ষার্থী / অতিথি';
+  const userInitial = displayName.trim().charAt(0).toUpperCase();
 
   const renderNavContent = (isMobile = false) => (
     <div className="flex h-full flex-col">
       {/* Brand header */}
-      <div className="flex items-center justify-between border-b border-[#D4A853]/20 px-4 py-3.5">
+      <div className="flex items-center justify-between border-b border-[#D4A853]/20 px-4 py-3.5 shrink-0">
         {(!collapsed || isMobile) && (
           <Link
             to="/"
             className="inline-flex items-center gap-2 font-display text-lg font-bold tracking-tight gold-text-gradient whitespace-nowrap"
           >
             <DashboardCrest />
-            <span>প্রশ্নব্যাংক</span>
+            <span>প্রশ্নঘর</span>
           </Link>
         )}
         {!isMobile ? (
           <button
             type="button"
             onClick={() => setCollapsed((c) => !c)}
-            aria-label={collapsed ? 'সাইডবার বড় করুন' : 'সাইডবার ছোট করুন'}
+            aria-label={collapsed ? 'সাইডবার বড় করুন' : 'সাইডবার ছোট করুন'}
             className="rounded-lg border border-[#D4A853]/25 bg-[#121620] p-1.5 text-[#EAC779] hover:border-[#EAC779] transition-colors cursor-pointer"
           >
             {collapsed ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}
@@ -117,10 +144,11 @@ export function DashboardLayout({
         )}
       </div>
 
+      {/* Persistent Portal & User Identity Block (শিক্ষার্থী পোর্টাল / Administrator) */}
       {(!collapsed || isMobile) && (
-        <div className="border-b border-[#D4A853]/15 bg-[#0D1017] px-4 py-3">
+        <div className="border-b border-[#D4A853]/15 bg-[#0D1017] px-4 py-3 shrink-0">
           <p className="text-xs font-semibold tracking-wide text-[#D4A853]">{portalLabel}</p>
-          <p className="mt-0.5 truncate text-sm font-semibold text-[#F5EFE2]">{user?.fullName}</p>
+          <p className="mt-0.5 truncate text-sm font-semibold text-[#F5EFE2]">{displayName}</p>
         </div>
       )}
 
@@ -159,27 +187,50 @@ export function DashboardLayout({
         ))}
       </nav>
 
-      <div className="border-t border-[#D4A853]/20 p-3 space-y-2.5 bg-[#07090D]">
-        <button
-          type="button"
-          onClick={handleLogout}
-          className={`flex w-full items-center gap-2 rounded-lg border border-rose-500/25 bg-rose-950/30 px-3 py-2 text-sm font-medium text-rose-300 hover:bg-rose-950/60 hover:text-rose-200 transition-colors cursor-pointer ${
-            collapsed && !isMobile ? 'justify-center' : ''
-          }`}
-        >
-          <LogOut className="h-4 w-4 shrink-0" />
-          {(!collapsed || isMobile) && <span>লগআউট</span>}
-        </button>
+      <div className="border-t border-[#D4A853]/20 p-3 space-y-2 bg-[#07090D] shrink-0">
+        {isMobile && (
+          <Link
+            to="/"
+            onClick={() => setMobileOpen(false)}
+            className="flex w-full items-center gap-2 rounded-lg border border-[#D4A853]/25 bg-[#12161F] px-3 py-2 text-sm font-medium text-[#EAC779] hover:border-[#EAC779] transition-colors"
+          >
+            <Home className="h-4 w-4 shrink-0" />
+            <span>মূল ওয়েবসাইট</span>
+          </Link>
+        )}
+        {user ? (
+          <button
+            type="button"
+            onClick={handleLogout}
+            className={`flex w-full items-center gap-2 rounded-lg border border-rose-500/25 bg-rose-950/30 px-3 py-2 text-sm font-medium text-rose-300 hover:bg-rose-950/60 hover:text-rose-200 transition-colors cursor-pointer ${
+              collapsed && !isMobile ? 'justify-center' : ''
+            }`}
+          >
+            <LogOut className="h-4 w-4 shrink-0" />
+            {(!collapsed || isMobile) && <span>লগআউট</span>}
+          </button>
+        ) : (
+          <Link
+            to="/login"
+            onClick={() => isMobile && setMobileOpen(false)}
+            className={`flex w-full items-center gap-2 rounded-lg gold-btn px-3 py-2 text-sm font-bold transition-colors ${
+              collapsed && !isMobile ? 'justify-center' : ''
+            }`}
+          >
+            <LogIn className="h-4 w-4 shrink-0" />
+            {(!collapsed || isMobile) && <span>লগইন করুন</span>}
+          </Link>
+        )}
       </div>
     </div>
   );
 
   return (
-    <div className="min-h-screen flex font-bangla bg-[#07090C] text-[#F3EEE3]">
-      {/* Desktop Sidebar */}
+    <div className="min-h-screen flex font-bangla bg-[#07090C] text-[#F3EEE3] overflow-x-hidden">
+      {/* Persistent Sticky Desktop Left Sidebar */}
       <aside
-        className={`dashboard-sidebar hidden lg:flex flex-col shrink-0 bg-[#090C11] text-[#F3EEE3] border-r border-[#D4A853]/25 transition-all duration-150 no-print ${
-          collapsed ? 'w-[68px]' : 'w-[264px]'
+        className={`dashboard-sidebar hidden lg:flex lg:sticky lg:top-0 lg:h-screen flex-col shrink-0 bg-[#090C11] text-[#F3EEE3] border-r border-[#D4A853]/25 transition-all duration-150 no-print ${
+          collapsed ? 'w-[64px]' : 'w-[228px]'
         }`}
       >
         {renderNavContent(false)}
@@ -189,7 +240,7 @@ export function DashboardLayout({
       {mobileOpen && (
         <div className="fixed inset-0 z-50 flex lg:hidden no-print">
           <div className="fixed inset-0 bg-black/75 backdrop-blur-xs" onClick={() => setMobileOpen(false)} />
-          <aside className="dashboard-sidebar relative z-10 w-72 max-w-[85vw] flex flex-col bg-[#090C11] text-[#F3EEE3] border-r border-[#D4A853]/30">
+          <aside className="dashboard-sidebar relative z-10 w-72 max-w-[85vw] h-full flex flex-col bg-[#090C11] text-[#F3EEE3] border-r border-[#D4A853]/30">
             {renderNavContent(true)}
           </aside>
         </div>
@@ -197,24 +248,26 @@ export function DashboardLayout({
 
       {/* Main Content Area */}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex items-center justify-between gap-4 border-b border-[#D4A853]/20 bg-[#0A0D12]/95 backdrop-blur-md px-4 py-2.5 sm:px-6 no-print">
-          <div className="flex min-w-0 items-center gap-3">
+        <header className="sticky top-0 z-30 flex items-center justify-between gap-2 sm:gap-4 border-b border-[#D4A853]/20 bg-[#0A0D12]/95 backdrop-blur-md px-3 py-2.5 sm:px-6 no-print">
+          <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
             <button
               type="button"
               onClick={() => setMobileOpen(true)}
               aria-label="মেনু খুলুন"
-              className="lg:hidden rounded-lg border border-[#D4A853]/30 bg-[#12161F] p-2 text-[#EAC779] hover:border-[#EAC779]"
+              className="lg:hidden shrink-0 rounded-lg border border-[#D4A853]/30 bg-[#12161F] p-2 text-[#EAC779] hover:border-[#EAC779] cursor-pointer"
             >
               <Menu className="h-4 w-4" />
             </button>
 
-            <nav aria-label="ব্রেডক্রাম্ব" className="flex min-w-0 items-center gap-1.5 text-sm">
-              <Link to={homePath} className="font-semibold text-[#D4A853] hover:text-[#EAC779] whitespace-nowrap">
+            <nav aria-label="ব্রেডক্রাম্ব" className="flex min-w-0 items-center gap-1 sm:gap-1.5 text-xs sm:text-sm">
+              <Link
+                to={user ? homePath : '/academic'}
+                className="font-semibold text-[#D4A853] hover:text-[#EAC779] truncate max-w-[130px] sm:max-w-none"
+              >
                 {portalLabel}
               </Link>
-              {segments
-                .slice(1)
-                .filter((seg) => !/^(paper|q)-[a-z0-9-]+$/i.test(seg))
+              {breadcrumbSegments
+                .filter((seg) => !/^(paper|q|ex|att)-[a-z0-9-]+$/i.test(seg))
                 .map((seg, idx) => (
                   <React.Fragment key={`${seg}-${idx}`}>
                     <ChevronRight className="h-3.5 w-3.5 text-[#6E7787] shrink-0" />
@@ -226,33 +279,49 @@ export function DashboardLayout({
             </nav>
           </div>
 
-          <div className="flex items-center gap-3 shrink-0">
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
             <button
               type="button"
               onClick={toggleTheme}
               aria-label={theme === 'light' ? 'ডার্ক মোড চালু করুন' : 'লাইট মোড চালু করুন'}
-              className="inline-flex items-center justify-center rounded-lg border border-[#D4A853]/35 bg-[#12161F] p-1.5 text-[#EAC779] hover:border-[#EAC779] transition-colors cursor-pointer"
+              className="inline-flex items-center justify-center rounded-lg border border-[#D4A853]/35 bg-[#12161F] p-1.5 text-[#EAC779] hover:border-[#EAC779] transition-colors cursor-pointer min-h-[34px] min-w-[34px]"
             >
               {theme === 'light' ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}
             </button>
             <Link
               to="/"
-              className="text-sm font-medium text-[#B8C0CE] hover:text-[#EAC779] transition-colors whitespace-nowrap"
+              className="hidden sm:inline-block text-sm font-medium text-[#B8C0CE] hover:text-[#EAC779] transition-colors whitespace-nowrap"
             >
-              মূল ওয়েবসাইট
+              মূল ওয়েবসাইট
             </Link>
-            {user?.role === 'admin' && (
-              <Link
-                to={location.pathname.startsWith('/admin') ? '/dashboard' : '/admin'}
-                className="rounded-lg border border-[#D4A853]/35 bg-[#12161F] px-3 py-1.5 text-sm font-medium text-[#EAC779] hover:border-[#EAC779] transition-colors whitespace-nowrap"
-              >
-                {location.pathname.startsWith('/admin') ? 'শিক্ষার্থী পোর্টাল' : 'অ্যাডমিন প্যানেল'}
-              </Link>
-            )}
+            {/* Desktop Admin Switch (No Admin Panel button in mobile navbar) */}
+            <button
+              type="button"
+              onClick={handleAdminSwitch}
+              disabled={enteringAdmin}
+              className={`${
+                isAdminArea ? 'inline-flex' : 'hidden lg:inline-flex'
+              } items-center gap-1.5 rounded-lg border border-[#D4A853]/35 bg-[#12161F] px-3 py-1.5 text-sm font-medium text-[#EAC779] hover:border-[#EAC779] transition-colors whitespace-nowrap cursor-pointer disabled:opacity-60`}
+            >
+              <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
+              <span>
+                {isAdminArea
+                  ? 'শিক্ষার্থী পোর্টাল'
+                  : enteringAdmin
+                  ? 'প্রবেশ হচ্ছে...'
+                  : 'অ্যাডমিন প্যানেল'}
+              </span>
+            </button>
             <Link
-              to={location.pathname.startsWith('/admin') ? '/admin/settings' : '/dashboard/profile'}
-              title={user?.fullName || 'প্রোফাইল'}
-              aria-label={`প্রোফাইল — ${user?.fullName || 'ব্যবহারকারী'}`}
+              to={
+                !user
+                  ? '/login'
+                  : isAdminArea
+                  ? '/admin/settings'
+                  : '/dashboard/profile'
+              }
+              title={displayName}
+              aria-label={`প্রোফাইল — ${displayName}`}
               className={`inline-flex h-8 w-8 items-center justify-center rounded-lg border text-sm font-bold transition-colors shrink-0 ${
                 isStudentTheme
                   ? 'border-[#D4A853]/45 bg-[#1D170B] text-[#EAC779] hover:border-[#EAC779]'
@@ -264,8 +333,8 @@ export function DashboardLayout({
           </div>
         </header>
 
-        <main className="flex-1 p-4 sm:p-6 lg:p-8">
-          <div className="mx-auto max-w-6xl">
+        <main className="flex-1 p-3 sm:p-5 lg:p-6">
+          <div className="mx-auto max-w-[1440px]">
             <Outlet />
           </div>
         </main>

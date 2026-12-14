@@ -6,15 +6,18 @@ import {
   ArrowRight,
   Award,
   BookOpen,
+  Briefcase,
   Calendar,
   Check,
   CheckCircle2,
   Clock,
   Flag,
   Globe,
+  GraduationCap,
   Lock,
   Play,
   Plus,
+  Radio,
   Search,
   Shuffle,
   Trophy,
@@ -54,12 +57,104 @@ function formatTimerClock(seconds: number): string {
   return `${pad(mins)}:${pad(secs)}`;
 }
 
+type ExamCategorySlug = 'academic' | 'admission' | 'job';
+
+const EXAM_CATEGORY_META: Record<
+  ExamCategorySlug,
+  { titleBn: string; subtitleBn: string; descriptionBn: string }
+> = {
+  academic: {
+    titleBn: 'একাডেমিক পরীক্ষা',
+    subtitleBn: 'প্রথম শ্রেণি থেকে একাদশ-দ্বাদশ শ্রেণি',
+    descriptionBn:
+      'NCTB পাঠ্যক্রম অনুযায়ী শ্রেণি, বিষয় ও অধ্যায়ভিত্তিক সময়সীমা-নির্ধারিত লাইভ পরীক্ষা দিন এবং তাৎক্ষণিক ফলাফল ও লিডারবোর্ড দেখুন।',
+  },
+  admission: {
+    titleBn: 'ভর্তি পরীক্ষা',
+    subtitleBn: 'বিশ্ববিদ্যালয়, ইঞ্জিনিয়ারিং ও মেডিকেল',
+    descriptionBn:
+      'ঢাকা বিশ্ববিদ্যালয়, বুয়েট, মেডিকেল ও গুচ্ছ ভর্তি প্রস্তুতির মডেল টেস্ট এবং লাইভ অনলাইন পরীক্ষায় অংশ নিন।',
+  },
+  job: {
+    titleBn: 'চাকরি পরীক্ষা',
+    subtitleBn: 'বিসিএস, ব্যাংক ও সরকারি নিয়োগ',
+    descriptionBn:
+      'বিসিএস প্রিলিমিনারি, ব্যাংক জব, প্রাথমিক শিক্ষক নিয়োগ ও সরকারি চাকরির প্রস্তুতিমূলক লাইভ পরীক্ষায় অংশগ্রহণ করুন।',
+  },
+};
+
+// --- 0. Live Exam Category Chooser Page (3 Buttons) ---
+export function LiveExamCategoryPage() {
+  const categories: Array<{
+    slug: ExamCategorySlug;
+    icon: React.ReactNode;
+  }> = [
+    { slug: 'academic', icon: <BookOpen className="h-7 w-7" /> },
+    { slug: 'admission', icon: <GraduationCap className="h-7 w-7" /> },
+    { slug: 'job', icon: <Briefcase className="h-7 w-7" /> },
+  ];
+
+  return (
+    <div className="space-y-8 font-bangla text-[#F3EEE3]">
+      <div className="border-b border-[#D4A853]/18 pb-5">
+        <div className="inline-flex items-center gap-2 text-xs font-bold tracking-wider text-[#D4A853]">
+          <Radio className="h-4 w-4" />
+          <span>লাইভ অনলাইন পরীক্ষা</span>
+        </div>
+        <h1 className="mt-2 font-display text-2xl sm:text-3xl font-bold gold-text-gradient">
+          লাইভ পরীক্ষা
+        </h1>
+        <p className="mt-1.5 text-sm sm:text-base text-[#B8C0CE] max-w-2xl">
+          আপনি কোন ক্যাটাগরির লাইভ পরীক্ষায় অংশগ্রহণ করতে বা পরীক্ষা তৈরি করতে চান তা নির্বাচন করুন।
+        </p>
+      </div>
+
+      <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
+        {categories.map(({ slug, icon }) => {
+          const meta = EXAM_CATEGORY_META[slug];
+          return (
+            <Link key={slug} to={`/exams/${slug}`} className="group block focus:outline-none">
+              <Card className="h-full p-6 flex flex-col justify-between gap-6 border-[#D4A853]/25 transition-all duration-200 group-hover:border-[#EAC779] group-hover:-translate-y-0.5 group-hover:shadow-[0_12px_36px_rgba(212,168,83,0.12)]">
+                <div className="space-y-4">
+                  <div className="inline-flex h-14 w-14 items-center justify-center rounded-xl border border-[#D4A853]/40 bg-[#D4A853]/12 text-[#EAC779] transition-colors group-hover:bg-[#D4A853]/20">
+                    {icon}
+                  </div>
+                  <div>
+                    <p className="text-xs font-semibold text-[#D4A853]">{meta.subtitleBn}</p>
+                    <h2 className="mt-1 font-display text-2xl font-bold text-[#F5EFE2] group-hover:text-[#EAC779] transition-colors">
+                      {meta.titleBn}
+                    </h2>
+                    <p className="mt-2 text-sm text-[#B8C0CE] leading-relaxed">
+                      {meta.descriptionBn}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="pt-2">
+                  <span className="inline-flex w-full items-center justify-center gap-2 rounded-lg gold-btn px-5 py-3 text-base font-bold">
+                    <span>{meta.titleBn}</span>
+                    <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
+                  </span>
+                </div>
+              </Card>
+            </Link>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 // --- 1. Live Exams Hub Page ---
 export function LiveExamsHubPage() {
   const { user } = useAuth();
   const navigate = useNavigate();
+  const { category } = useParams<{ category?: string }>();
   const { pushToast } = useToast();
   const { classes, subjects } = questionBankService.getAcademicCatalogue();
+  const activeCategory: ExamCategorySlug | null =
+    category === 'academic' || category === 'admission' || category === 'job' ? category : null;
+  const activeCategoryMeta = activeCategory ? EXAM_CATEGORY_META[activeCategory] : null;
 
   const [exams, setExams] = useState<ExamSummary[]>([]);
   const [myAttempts, setMyAttempts] = useState<ExamAttempt[]>([]);
@@ -128,18 +223,24 @@ export function LiveExamsHubPage() {
   };
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6 space-y-8 font-bangla text-[#F3EEE3]">
+    <div className="space-y-6 font-bangla text-[#F3EEE3]">
       {/* Header */}
       <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
         <div>
-          <p className="text-xs font-bold tracking-widest text-[#D4A853]">
-            CHORCHHA-STYLE LIVE EXAM ARENA
-          </p>
-          <h1 className="mt-1 font-display text-3xl sm:text-4xl font-bold gold-text-gradient">
-            লাইভ অনলাইন পরীক্ষা
+          <Link
+            to="/exams"
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#D4A853] hover:text-[#EAC779] transition-colors"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+            <span>সব পরীক্ষার ধরন দেখুন</span>
+          </Link>
+          <h1 className="mt-1.5 font-display text-2xl sm:text-3xl font-bold gold-text-gradient">
+            {activeCategoryMeta ? `লাইভ ${activeCategoryMeta.titleBn}` : 'লাইভ অনলাইন পরীক্ষা'}
           </h1>
-          <p className="mt-2 text-base text-[#B8C0CE] max-w-2xl">
-            প্রশ্নব্যাংক থেকে বাছাইকৃত বহুনির্বাচনি প্রশ্নে সময়সীমা-ভিত্তিক লাইভ পরীক্ষা দিন, তাৎক্ষণিক ফলাফল দেখুন এবং লিডারবোর্ডে অবস্থান তৈরি করুন।
+          <p className="mt-1.5 text-sm sm:text-base text-[#B8C0CE] max-w-2xl">
+            {activeCategoryMeta
+              ? activeCategoryMeta.descriptionBn
+              : 'প্রশ্নব্যাংক থেকে বাছাইকৃত বহুনির্বাচনি প্রশ্নে সময়সীমা-ভিত্তিক লাইভ পরীক্ষা দিন, তাৎক্ষণিক ফলাফল দেখুন এবং লিডারবোর্ডে অবস্থান তৈরি করুন।'}
           </p>
         </div>
 
@@ -497,7 +598,7 @@ export function CreateLiveExamPage() {
         description: `${toBanglaDigits(selectedIds.length)}টি প্রশ্নসহ পরীক্ষাটি এখন লাইভ তালিকায় যুক্ত হয়েছে।`,
         variant: 'success',
       });
-      navigate('/exams');
+      navigate('/exams/academic');
     } catch (err) {
       pushToast({
         title: 'পরীক্ষা তৈরি করা যায়নি',
@@ -510,11 +611,11 @@ export function CreateLiveExamPage() {
   };
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6 space-y-6 font-bangla text-[#F3EEE3]">
+    <div className="space-y-6 font-bangla text-[#F3EEE3]">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <Link to="/exams" className="text-sm font-semibold text-[#EAC779] hover:underline">
-            ← লাইভ পরীক্ষা তালিকায় ফিরুন
+            ← লাইভ পরীক্ষায় ফিরুন
           </Link>
           <h1 className="mt-1 font-display text-2xl sm:text-3xl font-bold gold-text-gradient">
             নতুন লাইভ পরীক্ষা কনফিগারেশন
@@ -671,7 +772,7 @@ export function CreateLiveExamPage() {
           </div>
 
           {/* Summary Box */}
-          <div className="rounded-lg border border-[#D4A853]/30 bg-[#0A0D12] p-4 flex items-center justify-between text-sm tabular-nums">
+          <div className="rounded-lg border border-[#D4A853]/30 bg-[#0A0D12] p-4 flex flex-wrap items-center justify-between gap-3 text-sm tabular-nums">
             <div>
               <p className="text-[#9DA6B5]">নির্বাচিত MCQ: <strong className="text-[#EAC779]">{toBanglaDigits(selectedIds.length)}টি</strong></p>
               <p className="text-[#9DA6B5]">মোট পূর্ণমান: <strong className="text-[#F5EFE2]">{toBanglaDigits(totalMarks)}</strong></p>

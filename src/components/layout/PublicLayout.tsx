@@ -66,11 +66,10 @@ export function PublicLayout() {
       : '/dashboard'
     : '/login';
 
-  // Main Navigation Items
-  const navItems = [
+  // Desktop Navigation Items
+  const desktopNavItems = [
     { to: '/', label: 'হোম', end: true },
-    { to: '/academic', label: 'একাডেমিক' },
-    { to: '/admission', label: 'অ্যাডমিশন পরীক্ষা' },
+    { to: '/question-create', label: 'প্রশ্ন তৈরি' },
     { to: '/slides', label: 'স্লাইড তৈরি' },
     { to: '/exams', label: 'লাইভ পরীক্ষা' },
     { to: '/learning', label: 'লার্নিং হাব' },
@@ -78,11 +77,22 @@ export function PublicLayout() {
     { to: accountTarget, label: user ? (user.role === 'admin' ? 'অ্যাডমিন প্যানেল' : 'আমার অ্যাকাউন্ট') : 'আমার অ্যাকাউন্ট' },
   ];
 
+  // Mobile Drawer Navigation Items (No Admin Panel in mobile navbar)
+  const mobileNavItems = [
+    { to: '/', label: 'হোম', end: true },
+    { to: '/question-create', label: 'প্রশ্ন তৈরি' },
+    { to: '/slides', label: 'স্লাইড তৈরি' },
+    { to: '/exams', label: 'লাইভ পরীক্ষা' },
+    { to: '/learning', label: 'লার্নিং হাব' },
+    { to: '/kids-game', label: 'কিডস গেম' },
+    { to: user ? '/dashboard' : '/login', label: 'আমার অ্যাকাউন্ট' },
+  ];
+
   const isLight = theme === 'light';
 
   return (
     <div
-      className={`min-h-screen flex flex-col font-bangla transition-colors ${
+      className={`min-h-screen flex flex-col font-bangla transition-colors overflow-x-hidden ${
         isLight ? 'bg-[#F8F6F1] text-[#0B1A33]' : 'bg-[#07090C] text-[#F3EEE3]'
       }`}
     >
@@ -94,11 +104,11 @@ export function PublicLayout() {
             : 'border-[#D4A853]/25 bg-[#07090C]/92'
         }`}
       >
-        <div className="mx-auto flex max-w-[1400px] items-center justify-between gap-3 px-4 py-3 sm:px-6">
+        <div className="mx-auto flex max-w-[1400px] items-center justify-between gap-2 sm:gap-3 px-3 sm:px-6 py-3">
           {/* Brand */}
           <Link
             to="/"
-            className="inline-flex items-center gap-2.5 whitespace-nowrap shrink-0 group"
+            className="inline-flex items-center gap-2 sm:gap-2.5 whitespace-nowrap shrink-0 group"
           >
             <BrandCrest />
             <span className="font-display text-lg sm:text-xl font-bold tracking-tight gold-text-gradient">
@@ -106,14 +116,14 @@ export function PublicLayout() {
             </span>
           </Link>
 
-          {/* Main Navigation Items */}
+          {/* Main Navigation Items (Desktop) */}
           <nav
             aria-label="প্রধান নেভিগেশন"
             className={`hidden xl:flex items-center gap-4 2xl:gap-6 text-sm font-medium ${
               isLight ? 'text-[#1E293B]' : 'text-[#CBD5E1]'
             }`}
           >
-            {navItems.map((item) => (
+            {desktopNavItems.map((item) => (
               <NavLink
                 key={item.to + item.label}
                 to={item.to}
@@ -133,8 +143,8 @@ export function PublicLayout() {
             ))}
           </nav>
 
-          {/* Right controls: Theme Toggle + Admin + Auth + Mobile Menu */}
-          <div className="flex items-center gap-2.5 shrink-0">
+          {/* Right controls: Theme Toggle + Desktop Admin + Auth + Mobile Menu */}
+          <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
             <button
               type="button"
               onClick={toggleTheme}
@@ -149,13 +159,13 @@ export function PublicLayout() {
               {isLight ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}
             </button>
 
-            {/* Direct Quick Admin Access (No login required) */}
+            {/* Direct Quick Admin Access (Desktop only — hidden on mobile/tablet) */}
             <button
               type="button"
               onClick={handleQuickAdminAccess}
               disabled={enteringAdmin}
               title="লগইন ছাড়াই সরাসরি অ্যাডমিন প্যানেলে প্রবেশ করুন"
-              className="inline-flex items-center gap-1.5 rounded-lg gold-outline-btn px-3 py-2 text-sm font-semibold whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-60"
+              className="hidden lg:inline-flex items-center gap-1.5 rounded-lg gold-outline-btn px-3 py-2 text-sm font-semibold whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-60"
             >
               <ShieldCheck className="h-4 w-4 text-[#EAC779]" />
               <span>{enteringAdmin ? 'প্রবেশ হচ্ছে...' : 'অ্যাডমিন'}</span>
@@ -168,12 +178,19 @@ export function PublicLayout() {
               >
                 লগইন
               </Link>
+            ) : user.role === 'admin' ? (
+              <Link
+                to="/admin"
+                className="hidden lg:inline-flex items-center justify-center rounded-lg gold-btn px-4 py-2 text-sm font-bold whitespace-nowrap shrink-0"
+              >
+                অ্যাডমিন কনসোল
+              </Link>
             ) : (
               <Link
-                to={accountTarget}
+                to="/dashboard"
                 className="hidden sm:inline-flex items-center justify-center rounded-lg gold-btn px-4 py-2 text-sm font-bold whitespace-nowrap shrink-0"
               >
-                {user.role === 'admin' ? 'অ্যাডমিন কনসোল' : 'ড্যাশবোর্ড'}
+                ড্যাশবোর্ড
               </Link>
             )}
 
@@ -193,7 +210,7 @@ export function PublicLayout() {
           </div>
         </div>
 
-        {/* Mobile / Tablet navigation drawer */}
+        {/* Mobile / Tablet navigation drawer (No Admin Panel links) */}
         {mobileMenuOpen && (
           <div
             className={`xl:hidden border-t px-4 py-4 space-y-1.5 ${
@@ -202,7 +219,7 @@ export function PublicLayout() {
                 : 'border-[#D4A853]/20 bg-[#0B0E14]'
             }`}
           >
-            {navItems.map((item) => (
+            {mobileNavItems.map((item) => (
               <NavLink
                 key={item.to + item.label}
                 to={item.to}
@@ -222,18 +239,27 @@ export function PublicLayout() {
               </NavLink>
             ))}
             <div className="pt-3 mt-2 border-t border-[#D4A853]/20 flex flex-wrap gap-2">
-              <button
-                type="button"
-                onClick={handleQuickAdminAccess}
-                className="inline-flex items-center gap-1.5 rounded-lg gold-btn px-3.5 py-2 text-sm font-bold cursor-pointer"
-              >
-                <ShieldCheck className="h-4 w-4" />
-                <span>অ্যাডমিন প্যানেল (লগইন ছাড়াই)</span>
-              </button>
+              {!user ? (
+                <Link
+                  to="/login"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="inline-flex items-center justify-center rounded-lg gold-btn px-4 py-2 text-sm font-bold"
+                >
+                  লগইন করুন
+                </Link>
+              ) : (
+                <Link
+                  to="/dashboard"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="inline-flex items-center justify-center rounded-lg gold-btn px-4 py-2 text-sm font-bold"
+                >
+                  ড্যাশবোর্ড
+                </Link>
+              )}
               <Link
                 to="/pricing"
                 onClick={() => setMobileMenuOpen(false)}
-                className="rounded-lg gold-outline-btn px-3 py-1.5 text-sm font-medium"
+                className="inline-flex items-center justify-center rounded-lg gold-outline-btn px-3.5 py-2 text-sm font-medium"
               >
                 মূল্য তালিকা
               </Link>

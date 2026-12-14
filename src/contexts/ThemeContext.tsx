@@ -111,92 +111,92 @@ export const THEME_PRESETS: ThemePresetMeta[] = [
 
 export const SITE_FONT_OPTIONS: SiteFontOption[] = [
   {
-    id: 'hind-siliguri',
-    name: 'Hind Siliguri',
-    labelBn: 'হিন্দ শিলিগুড়ি (সবচেয়ে জনপ্রিয় বাংলা — ডিফল্ট)',
-    category: 'bangla',
-    cssFamily: '"Hind Siliguri", ui-sans-serif, system-ui, sans-serif',
-    sampleBn: 'বাংলাদেশ শিক্ষাবোর্ডের আধুনিক প্রশ্নপত্র তৈরি — ১ ২ ৩ ৪ ৫',
-  },
-  {
     id: 'noto-sans-bengali',
     name: 'Noto Sans Bengali',
-    labelBn: 'নোটো স্যান্স বাংলা (গুগল ক্লিন বাংলা)',
+    labelBn: 'নোটো স্যান্স বাংলা (স্পষ্ট সংখ্যা ১, ১৩ ও পাঠ্যবই মান — ডিফল্ট)',
     category: 'bangla',
-    cssFamily: '"Noto Sans Bengali", "Hind Siliguri", sans-serif',
-    sampleBn: 'বাংলাদেশ শিক্ষাবোর্ডের আধুনিক প্রশ্নপত্র তৈরি — ১ ২ ৩ ৪ ৫',
-  },
-  {
-    id: 'anek-bangla',
-    name: 'Anek Bangla',
-    labelBn: 'অনেক বাংলা (মডার্ন ইউআই বাংলা)',
-    category: 'bangla',
-    cssFamily: '"Anek Bangla", "Hind Siliguri", sans-serif',
-    sampleBn: 'বাংলাদেশ শিক্ষাবোর্ডের আধুনিক প্রশ্নপত্র তৈরি — ১ ২ ৩ ৪ ৫',
+    cssFamily: '"Noto Sans Bengali", ui-sans-serif, system-ui, sans-serif',
+    sampleBn: 'বাংলাদেশ শিক্ষাবোর্ডের আধুনিক প্রশ্নপত্র তৈরি — ১, ১৩, ২৪, ১০০',
   },
   {
     id: 'noto-serif-bengali',
     name: 'Noto Serif Bengali',
-    labelBn: 'নোটো সেরিফ বাংলা (বই ও পত্রিকার ফন্ট)',
+    labelBn: 'নোটো সেরিফ বাংলা (বই ও পত্রিকার স্পষ্ট ফন্ট)',
     category: 'bangla',
-    cssFamily: '"Noto Serif Bengali", "Hind Siliguri", serif',
-    sampleBn: 'বাংলাদেশ শিক্ষাবোর্ডের আধুনিক প্রশ্নপত্র তৈরি — ১ ২ ৩ ৪ ৫',
+    cssFamily: '"Noto Serif Bengali", "Noto Sans Bengali", serif',
+    sampleBn: 'বাংলাদেশ শিক্ষাবোর্ডের আধুনিক প্রশ্নপত্র তৈরি — ১, ১৩, ২৪, ১০০',
   },
   {
     id: 'tiro-bangla',
     name: 'Tiro Bangla',
     labelBn: 'তিরো বাংলা (ক্ল্যাসিক ছাপাখানার বাংলা)',
     category: 'bangla',
-    cssFamily: '"Tiro Bangla", "Hind Siliguri", serif',
-    sampleBn: 'বাংলাদেশ শিক্ষাবোর্ডের আধুনিক প্রশ্নপত্র তৈরি — ১ ২ ৩ ৪ ৫',
+    cssFamily: '"Tiro Bangla", "Noto Sans Bengali", serif',
+    sampleBn: 'বাংলাদেশ শিক্ষাবোর্ডের আধুনিক প্রশ্নপত্র তৈরি — ১, ১৩, ২৪, ১০০',
+  },
+  {
+    id: 'anek-bangla',
+    name: 'Anek Bangla',
+    labelBn: 'অনেক বাংলা (মডার্ন ইউআই বাংলা)',
+    category: 'bangla',
+    cssFamily: '"Anek Bangla", "Noto Sans Bengali", sans-serif',
+    sampleBn: 'বাংলাদেশ শিক্ষাবোর্ডের আধুনিক প্রশ্নপত্র তৈরি — ১, ১৩, ২৪, ১০০',
   },
   {
     id: 'baloo-da-2',
     name: 'Baloo Da 2',
     labelBn: 'বালু দা ২ (রাউন্ডেড ও বন্ধুত্বপূর্ণ বাংলা)',
     category: 'bangla',
-    cssFamily: '"Baloo Da 2", "Hind Siliguri", sans-serif',
-    sampleBn: 'বাংলাদেশ শিক্ষাবোর্ডের আধুনিক প্রশ্নপত্র তৈরি — ১ ২ ৩ ৪ ৫',
+    cssFamily: '"Baloo Da 2", "Noto Sans Bengali", sans-serif',
+    sampleBn: 'বাংলাদেশ শিক্ষাবোর্ডের আধুনিক প্রশ্নপত্র তৈরি — ১, ১৩, ২৪, ১০০',
   },
   {
     id: 'mina',
     name: 'Mina',
     labelBn: 'মীনা (জ্যামিতিক মডার্ন বাংলা)',
     category: 'bangla',
-    cssFamily: '"Mina", "Hind Siliguri", sans-serif',
-    sampleBn: 'বাংলাদেশ শিক্ষাবোর্ডের আধুনিক প্রশ্নপত্র তৈরি — ১ ২ ৩ ৪ ৫',
+    cssFamily: '"Mina", "Noto Sans Bengali", sans-serif',
+    sampleBn: 'বাংলাদেশ শিক্ষাবোর্ডের আধুনিক প্রশ্নপত্র তৈরি — ১, ১৩, ২৪, ১০০',
+  },
+  {
+    id: 'hind-siliguri',
+    name: 'Hind Siliguri',
+    labelBn: 'হিন্দ শিলিগুড়ি (কমপ্যাক্ট বাংলা)',
+    category: 'bangla',
+    cssFamily: '"Hind Siliguri", "Noto Sans Bengali", ui-sans-serif, system-ui, sans-serif',
+    sampleBn: 'বাংলাদেশ শিক্ষাবোর্ডের আধুনিক প্রশ্নপত্র তৈরি — ১, ১৩, ২৪, ১০০',
   },
   {
     id: 'inter',
     name: 'Inter',
-    labelBn: 'Inter + Hind Siliguri (বিশ্বের সেরা SaaS ওয়েব ফন্ট)',
+    labelBn: 'Inter + Noto Sans Bengali (বিশ্বের সেরা SaaS ওয়েব ফন্ট)',
     category: 'global',
-    cssFamily: '"Inter", "Hind Siliguri", ui-sans-serif, sans-serif',
-    sampleBn: 'Academic Question Bank & বাংলা প্রশ্নপত্র — 2026',
+    cssFamily: '"Inter", "Noto Sans Bengali", ui-sans-serif, sans-serif',
+    sampleBn: 'Academic Question Bank & বাংলা প্রশ্নপত্র — ১, ১৩, 2026',
   },
   {
     id: 'plus-jakarta-sans',
     name: 'Plus Jakarta Sans',
-    labelBn: 'Plus Jakarta Sans + Hind Siliguri (প্রিমিয়াম ওয়েব ফন্ট)',
+    labelBn: 'Plus Jakarta Sans + Noto Sans Bengali (প্রিমিয়াম ওয়েব ফন্ট)',
     category: 'global',
-    cssFamily: '"Plus Jakarta Sans", "Hind Siliguri", ui-sans-serif, sans-serif',
-    sampleBn: 'Academic Question Bank & বাংলা প্রশ্নপত্র — 2026',
+    cssFamily: '"Plus Jakarta Sans", "Noto Sans Bengali", ui-sans-serif, sans-serif',
+    sampleBn: 'Academic Question Bank & বাংলা প্রশ্নপত্র — ১, ১৩, 2026',
   },
   {
     id: 'poppins',
     name: 'Poppins',
-    labelBn: 'Poppins + Hind Siliguri (জনপ্রিয় জ্যামিতিক ওয়েব ফন্ট)',
+    labelBn: 'Poppins + Noto Sans Bengali (জনপ্রিয় জ্যামিতিক ওয়েব ফন্ট)',
     category: 'global',
-    cssFamily: '"Poppins", "Hind Siliguri", ui-sans-serif, sans-serif',
-    sampleBn: 'Academic Question Bank & বাংলা প্রশ্নপত্র — 2026',
+    cssFamily: '"Poppins", "Noto Sans Bengali", ui-sans-serif, sans-serif',
+    sampleBn: 'Academic Question Bank & বাংলা প্রশ্নপত্র — ১, ১৩, 2026',
   },
   {
     id: 'roboto',
     name: 'Roboto',
-    labelBn: 'Roboto + Hind Siliguri (সর্বাধিক ব্যবহৃত ওয়েব ফন্ট)',
+    labelBn: 'Roboto + Noto Sans Bengali (সর্বাধিক ব্যবহৃত ওয়েব ফন্ট)',
     category: 'global',
-    cssFamily: '"Roboto", "Hind Siliguri", ui-sans-serif, sans-serif',
-    sampleBn: 'Academic Question Bank & বাংলা প্রশ্নপত্র — 2026',
+    cssFamily: '"Roboto", "Noto Sans Bengali", ui-sans-serif, sans-serif',
+    sampleBn: 'Academic Question Bank & বাংলা প্রশ্নপত্র — ১, ১৩, 2026',
   },
 ];
 
@@ -228,12 +228,13 @@ interface ThemeContextValue {
   resetAppearance: () => void;
 }
 
-const APPEARANCE_STORAGE_KEY = 'qb_ui_appearance_v3';
+const APPEARANCE_STORAGE_KEY = 'qb_ui_appearance_v4';
+const LEGACY_APPEARANCE_STORAGE_KEY = 'qb_ui_appearance_v3';
 
 const DEFAULT_APPEARANCE: StoredAppearance = {
   theme: 'light',
   themePreset: 'apex-academy',
-  fontFamilyId: 'hind-siliguri',
+  fontFamilyId: 'noto-sans-bengali',
   fontSizeScale: 1.0,
 };
 
@@ -259,7 +260,7 @@ function readStoredAppearance(): StoredAppearance {
         : 'apex-academy';
       const validFont = SITE_FONT_OPTIONS.some((f) => f.id === parsed.fontFamilyId)
         ? (parsed.fontFamilyId as SiteFontId)
-        : 'hind-siliguri';
+        : 'noto-sans-bengali';
       const scaleNum = typeof parsed.fontSizeScale === 'number' && Number.isFinite(parsed.fontSizeScale)
         ? Math.min(1.25, Math.max(0.88, parsed.fontSizeScale))
         : 1.0;
@@ -267,6 +268,31 @@ function readStoredAppearance(): StoredAppearance {
         theme: validTheme,
         themePreset: validPreset,
         fontFamilyId: validFont,
+        fontSizeScale: scaleNum,
+      };
+    }
+
+    // One-time migration from v3: preserve user's theme/preset/scale, upgrade legacy Hind Siliguri to Noto Sans Bengali
+    const legacyRaw = window.localStorage.getItem(LEGACY_APPEARANCE_STORAGE_KEY);
+    if (legacyRaw) {
+      const parsed = JSON.parse(legacyRaw) as Partial<StoredAppearance>;
+      const validTheme: AppTheme = parsed.theme === 'light' || parsed.theme === 'dark' ? parsed.theme : 'light';
+      const validPreset = THEME_PRESETS.some((p) => p.id === parsed.themePreset)
+        ? (parsed.themePreset as ThemePresetId)
+        : 'apex-academy';
+      const migratedFont: SiteFontId =
+        parsed.fontFamilyId &&
+        parsed.fontFamilyId !== 'hind-siliguri' &&
+        SITE_FONT_OPTIONS.some((f) => f.id === parsed.fontFamilyId)
+          ? (parsed.fontFamilyId as SiteFontId)
+          : 'noto-sans-bengali';
+      const scaleNum = typeof parsed.fontSizeScale === 'number' && Number.isFinite(parsed.fontSizeScale)
+        ? Math.min(1.25, Math.max(0.88, parsed.fontSizeScale))
+        : 1.0;
+      return {
+        theme: validTheme,
+        themePreset: validPreset,
+        fontFamilyId: migratedFont,
         fontSizeScale: scaleNum,
       };
     }

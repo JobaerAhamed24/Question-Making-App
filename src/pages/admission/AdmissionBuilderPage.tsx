@@ -81,7 +81,7 @@ export function AdmissionBuilderPage() {
   // Landing view: 3 Large Admission Category Cards
   if (!validCategory) {
     return (
-      <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6 space-y-10 font-bangla">
+      <div className="py-4 space-y-8 font-bangla">
         <div className="max-w-3xl mx-auto text-center space-y-3">
           <p className="text-xs font-mono font-bold tracking-[0.22em] text-[#D4A853] uppercase">
             ADMISSION QUESTION PAPER BUILDER
@@ -199,18 +199,18 @@ export function AdmissionBuilderPage() {
   };
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 space-y-6 font-bangla">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between border-b border-[#D4A853]/20 pb-5">
-        <div>
+    <div className="space-y-6 font-bangla">
+      <div className="flex flex-col gap-3.5 xl:flex-row xl:items-end xl:justify-between border-b border-[#D4A853]/20 pb-4">
+        <div className="min-w-0">
           <button
             type="button"
             onClick={() => navigate('/admission')}
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#D4A853] hover:underline mb-2 cursor-pointer"
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#D4A853] hover:underline mb-1.5 cursor-pointer"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             সকল ভর্তি বিভাগ
           </button>
-          <h1 className="font-display text-2xl sm:text-3xl font-bold gold-text-gradient">
+          <h1 className="font-display text-2xl sm:text-[26px] font-bold gold-text-gradient leading-snug">
             {getAdmissionCategoryLabelBn(validCategory)} — প্রশ্নপত্র বিল্ডার
           </h1>
           <p className="mt-1 text-sm text-[#B8C0CE]">
@@ -218,11 +218,11 @@ export function AdmissionBuilderPage() {
           </p>
         </div>
 
-        <div className="flex items-center gap-2 text-xs font-semibold">
+        <div className="flex flex-wrap items-center gap-2 text-xs font-semibold shrink-0">
           <button
             type="button"
             onClick={() => setStage('setup')}
-            className={`rounded-lg border px-3 py-1.5 cursor-pointer ${
+            className={`rounded-lg border px-3 py-1.5 whitespace-nowrap cursor-pointer ${
               stage === 'setup'
                 ? 'border-[#EAC779] bg-[#D4A853]/20 text-[#EAC779]'
                 : 'border-[#D4A853]/25 text-[#9DA6B5]'
@@ -230,9 +230,9 @@ export function AdmissionBuilderPage() {
           >
             ধাপ ১: ভর্তি তথ্য ও টপিক
           </button>
-          <ArrowRight className="h-3.5 w-3.5 text-[#8C95A4]" />
+          <ArrowRight className="h-3.5 w-3.5 text-[#8C95A4] shrink-0" />
           <span
-            className={`rounded-lg border px-3 py-1.5 ${
+            className={`rounded-lg border px-3 py-1.5 whitespace-nowrap ${
               stage === 'workspace'
                 ? 'border-[#EAC779] bg-[#D4A853]/20 text-[#EAC779]'
                 : 'border-[#D4A853]/20 text-[#8C95A4]'

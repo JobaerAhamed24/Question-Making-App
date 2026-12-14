@@ -757,8 +757,12 @@ export function AdminAcademicPage() {
                   const subCount = catalogue.subjects.filter((s) => s.classId === c.id).length;
                   return (
                     <tr key={c.id} className="hover:bg-white/[0.02]">
-                      <td className="px-4 py-3 font-mono text-sm text-[#D4A853] tabular-nums">
-                        {toBanglaDigits(c.levelOrder)}
+                      <td className="px-4 py-3 font-mono text-sm text-[#D4A853] tabular-nums whitespace-nowrap">
+                        {c.id === 'cls-9'
+                          ? '৯-১০'
+                          : c.id === 'cls-11'
+                          ? '১১-১২'
+                          : toBanglaDigits(c.levelOrder)}
                       </td>
                       <td className="px-4 py-3">
                         <p className="font-medium text-[#F5EFE2]">{c.nameBn}</p>
@@ -834,9 +838,9 @@ export function AdminAcademicPage() {
                   value={clsEduLevel}
                   onChange={(e) => setClsEduLevel(e.target.value as EducationLevel)}
                 >
-                  <option value="primary">প্রাথমিক স্তর (Class 1–5)</option>
-                  <option value="secondary">মাধ্যমিক স্তর (Class 6–10)</option>
-                  <option value="higher_secondary">উচ্চ মাধ্যমিক স্তর (Class 11–12)</option>
+                  <option value="primary">প্রাথমিক স্তর (প্রথম–পঞ্চম শ্রেণি)</option>
+                  <option value="secondary">মাধ্যমিক স্তর (ষষ্ঠ–নবম-দশম শ্রেণি)</option>
+                  <option value="higher_secondary">উচ্চ মাধ্যমিক স্তর (একাদশ-দ্বাদশ শ্রেণি)</option>
                 </Select>
               </FormField>
               <label className="flex items-center gap-2 text-sm text-[#C2C8D3] cursor-pointer">

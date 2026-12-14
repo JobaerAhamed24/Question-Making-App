@@ -29,6 +29,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { useToast } from '../../contexts/ToastContext';
 import { formatBnDate, getDifficultyLabelBn, toBanglaDigits } from '../../lib/bn';
 import { generatePaperDocxBlob, triggerBlobDownload } from '../../lib/docxExport';
+import { stripHtmlToText } from '../../lib/richText';
 import { calculatePaperTotalMarks, canUserAddQuestionToPaper } from '../../lib/rules';
 import { platformService } from '../../services/platformService';
 import { questionBankService } from '../../services/questionBankService';
@@ -115,10 +116,10 @@ export function MyPapersPage() {
                   {formatBnDate(paper.updatedAt)}
                 </p>
                 <h2 className="mt-1 font-display text-lg font-bold text-[#F5EFE2]">
-                  {paper.title}
+                  {stripHtmlToText(paper.title)}
                 </h2>
                 <p className="text-sm text-[#B8C0CE]">
-                  {paper.examName} · {paper.schoolName}
+                  {stripHtmlToText(paper.examName)} · {stripHtmlToText(paper.schoolName)}
                 </p>
                 <p className="mt-2 text-sm font-medium text-[#E5E0D5] tabular-nums">
                   {toBanglaDigits(paper.items.length)}টি প্রশ্ন · মোট {toBanglaDigits(calculatePaperTotalMarks(paper.items))} নম্বর ·{' '}

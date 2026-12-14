@@ -2,6 +2,7 @@ import React, { createContext, useCallback, useContext, useEffect, useState } fr
 import { questionBankService } from '../services/questionBankService';
 import type { UserProfile } from '../types/domain';
 import { isSupabaseConfigured, supabase } from '../lib/supabaseClient';
+import { useToast } from './ToastContext';
 
 interface AuthContextValue {
   user: UserProfile | null;
@@ -34,6 +35,7 @@ interface AuthContextValue {
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
+  const { pushToast } = useToast();
   const [user, setUser] = useState<UserProfile | null>(() => questionBankService.getCurrentUser());
   const [isHydrating, setIsHydrating] = useState<boolean>(true);
   const [revision, setRevision] = useState(0);
@@ -48,6 +50,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     questionBankService.setSyncListener(() => {
       setUser(questionBankService.getCurrentUser());
       setRevision((r) => r + 1);
+    });
+    questionBankService.setSyncErrorListener((err) => {
+      const msg =
+        err && typeof err === 'object' && 'message' in err
+          ? String((err as { message?: unknown }).message || '')
+          : String(err || '');
+      pushToast({
+        title: 'Supabase ডাটাবেস সিঙ্ক ব্যর্থ হয়েছে',
+        description:
+          msg ||
+          'অনুগ্রহ করে Supabase অ্যাডমিন অ্যাকাউন্ট দিয়ে লগইন ও SQL মাইগ্রেশন যাচাই করুন।',
+        variant: 'error',
+      });
     });
 
     let active = true;
@@ -89,8 +104,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       active = false;
       authListener?.subscription.unsubscribe();
       questionBankService.setSyncListener(null);
+      questionBankService.setSyncErrorListener(null);
     };
-  }, []);
+  }, [pushToast]);
 
   const login = useCallback(async (email: string, password: string) => {
     const loggedIn = await questionBankService.login(email, password);

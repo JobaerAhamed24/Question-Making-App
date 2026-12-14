@@ -135,11 +135,13 @@ export interface CreativeSubPart {
   label: string; // e.g., a / ক
   prompt: string;
   marks: number;
+  marksLabel?: string;
   answer: string;
 }
 
 export interface Question {
   id: string;
+  serialNumber?: number;
   domain?: QuestionDomain;
   classId: string;
   groupId?: string | null;
@@ -156,6 +158,7 @@ export interface Question {
   isAiGenerated?: boolean;
   questionTypeCode: QuestionTypeCode;
   language: 'en' | 'bn';
+  pairId?: string; // Links Bangla & English versions uploaded together
   difficulty: QuestionDifficulty;
   marks: number;
   status: QuestionStatus;
@@ -254,6 +257,7 @@ export interface QuestionPaperItem {
   orderIndex: number;
   customNumber?: string;
   customMarks: number;
+  customMarksLabel?: string;
   // Immutable snapshot preserved even if master question is edited or subscription expires
   snapshot: {
     classId: string;
@@ -272,6 +276,7 @@ export interface QuestionPaperItem {
     explanation?: string;
     board?: EducationBoard;
     boardYear?: number;
+    customBoardTag?: string;
   };
 }
 
@@ -279,7 +284,12 @@ export type PaperTemplateId =
   | 'classic-board'
   | 'modern-minimal'
   | 'bilingual-institute'
-  | 'compact-omr';
+  | 'compact-omr'
+  | 'executive-royal'
+  | 'university-exam';
+
+export type PaperPageSize = 'A4' | 'Letter' | 'Legal' | 'A5';
+export type PaperOptionStyle = 'circle' | 'parens' | 'dot' | 'rparen';
 
 export interface PaperDesignConfig {
   templateId: PaperTemplateId;
@@ -294,6 +304,33 @@ export interface PaperDesignConfig {
   textColor: string;
   headerColor: string;
   borderStyle: 'none' | 'single' | 'double' | 'accent';
+  pageSize?: PaperPageSize;
+  columns?: 1 | 2 | 3;
+  columnDivider?: boolean;
+  optionStyle?: PaperOptionStyle;
+  questionGapPx?: number;
+  columnGapPx?: number;
+  setCode?: string;
+  showSetCode?: boolean;
+  showMarksInline?: boolean;
+  showWarningLine?: boolean;
+  warningLineText?: string;
+  watermarkEnabled?: boolean;
+  watermarkText?: string;
+  watermarkOpacity?: number;
+  showInlineAnswer?: boolean;
+  showExplanation?: boolean;
+  showBoardTag?: boolean;
+  setCodeLabel?: string;
+  timeLabelHtml?: string;
+  fullMarksLabelHtml?: string;
+  studentNameLineHtml?: string;
+  studentRollLineHtml?: string;
+  noteLabelHtml?: string;
+  inlineAnswerPrefixHtml?: string;
+  explanationPrefixHtml?: string;
+  pageNumberText?: string;
+  answerSheetTitle?: string;
 }
 
 export interface OmrSheetConfig {
@@ -330,6 +367,27 @@ export interface QuestionPaper {
   designConfig?: PaperDesignConfig;
   omrConfig?: OmrSheetConfig;
   items: QuestionPaperItem[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface BuiltInQuestionPaper {
+  id: string;
+  title: string;
+  examName: string;
+  description?: string;
+  classId: string;
+  groupId?: string | null;
+  subjectId: string;
+  chapterIds: string[];
+  language: 'bn' | 'en';
+  durationMinutes: number;
+  instructions: string;
+  tags?: string[];
+  items: QuestionPaperItem[];
+  designConfig?: PaperDesignConfig;
+  omrConfig?: OmrSheetConfig;
+  isPublished: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -629,6 +687,7 @@ export type QuestionSourceFilter =
 
 export interface WorkspaceFilterState {
   domain: QuestionDomain;
+  language?: 'bn' | 'en' | 'all';
   sources: QuestionSourceFilter[];
   classId?: string;
   groupId?: string;

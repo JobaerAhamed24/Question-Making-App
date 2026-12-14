@@ -36,6 +36,7 @@ import { subscriptionService } from './subscriptionService';
 import { authService } from './authService';
 import { favoriteService } from './favoriteService';
 import { isSupabaseConfigured } from '../lib/supabaseClient';
+import { getNextQuestionSerial, mockDb } from '../lib/mockDb';
 import { paperService, type GenerateCustomPaperInput } from './paperService';
 import { paymentService } from './paymentService';
 import { userService } from './userService';
@@ -90,6 +91,7 @@ function createInitialEmptyPublicStore(): BootstrapPayload {
 
 let store: BootstrapPayload = createInitialEmptyPublicStore();
 let syncListener: (() => void) | null = null;
+let syncErrorListener: ((err: unknown) => void) | null = null;
 
 function uid(prefix: string): string {
   return `${prefix}-${Math.random().toString(36).slice(2, 8)}-${Date.now().toString(36)}`;
@@ -113,6 +115,7 @@ function runWriteThrough(fn: () => Promise<unknown>): void {
     .then(() => notifySync())
     .catch((err) => {
       console.error('Backend sync failed:', err);
+      if (syncErrorListener) syncErrorListener(err);
       // Re-hydrate from Supabase so local UI state stays aligned with persisted data.
       questionBankService.hydrateFromServer().then(() => notifySync()).catch(() => undefined);
     });
@@ -121,6 +124,10 @@ function runWriteThrough(fn: () => Promise<unknown>): void {
 export const questionBankService = {
   setSyncListener(listener: (() => void) | null): void {
     syncListener = listener;
+  },
+
+  setSyncErrorListener(listener: ((err: unknown) => void) | null): void {
+    syncErrorListener = listener;
   },
 
   async hydrateFromServer(): Promise<UserProfile | null> {
@@ -146,7 +153,7 @@ export const questionBankService = {
       paperService.listMyPapers(),
       paperService.listMyExports(),
       paymentService.getMyPayments(),
-      questionService.listPaginatedQuestions({ page: 1, pageSize: 100 }),
+      questionService.listPaginatedQuestions({ page: 1, pageSize: 5000 }),
       user.role === 'admin' ? adminService.getSnapshot() : Promise.resolve(null),
     ]);
     const permittedClassIds = user.role === 'admin'
@@ -279,6 +286,24 @@ export const questionBankService = {
       return store.adminSnapshot ? store.adminSnapshot.questions : store.questions;
     }
     return store.questions.filter((q) => q.status === 'published' && permitted.includes(q.classId));
+  },
+
+  listAllPublishedQuestions(): Question[] {
+    const byId = new Map<string, Question>();
+    const addPublished = (list?: Question[]) => {
+      if (!list) return;
+      list.forEach((q) => {
+        if (q.status === 'published' && !byId.has(q.id)) {
+          byId.set(q.id, q);
+        }
+      });
+    };
+    addPublished(store.adminSnapshot?.questions);
+    addPublished(store.questions);
+    if (!isSupabaseConfigured) {
+      addPublished(mockDb.getState().questions);
+    }
+    return Array.from(byId.values());
   },
 
   getQuestionByIdForUser(
@@ -704,16 +729,30 @@ export const questionBankService = {
     return item;
   },
 
+  getNextQuestionSerialNumber(admin?: UserProfile | null): number {
+    const pool =
+      admin?.role === 'admin' && store.adminSnapshot
+        ? store.adminSnapshot.questions
+        : store.questions;
+    return getNextQuestionSerial(pool);
+  },
+
   adminSaveQuestion(
     admin: UserProfile,
     input: Omit<Question, 'id' | 'createdAt' | 'updatedAt'> & { id?: string }
   ): Question {
     assertAdmin(admin);
     const now = new Date().toISOString();
+    const pool = store.adminSnapshot ? store.adminSnapshot.questions : store.questions;
+    const existingItem = input.id ? pool.find((item) => item.id === input.id) : undefined;
+    const serialNumber =
+      existingItem?.serialNumber ?? input.serialNumber ?? getNextQuestionSerial(pool);
+
     const q: Question = {
       ...input,
       id: input.id || uid('q'),
-      createdAt: now,
+      serialNumber,
+      createdAt: existingItem?.createdAt || now,
       updatedAt: now,
     };
     if (store.adminSnapshot) {
@@ -721,7 +760,12 @@ export const questionBankService = {
       if (idx !== -1) store.adminSnapshot.questions[idx] = q;
       else store.adminSnapshot.questions.unshift(q);
     }
-    runWriteThrough(() => adminService.saveQuestion(isSupabaseConfigured ? input : { ...input, id: q.id }));
+    const qIdx = store.questions.findIndex((item) => item.id === q.id);
+    if (qIdx !== -1) store.questions[qIdx] = q;
+    else store.questions.unshift(q);
+    runWriteThrough(() =>
+      adminService.saveQuestion({ ...input, id: q.id, serialNumber })
+    );
     return q;
   },
 
@@ -740,11 +784,32 @@ export const questionBankService = {
   ): number {
     assertAdmin(admin);
     const now = new Date().toISOString();
-    const created = items.map((q) => ({ ...q, id: uid('q'), createdAt: now, updatedAt: now }));
+    const pool = store.adminSnapshot ? store.adminSnapshot.questions : store.questions;
+    let nextSerial = getNextQuestionSerial(pool);
+
+    const created = items.map((q) => {
+      const serialNumber =
+        typeof q.serialNumber === 'number' && Number.isFinite(q.serialNumber)
+          ? q.serialNumber
+          : nextSerial++;
+      if (serialNumber >= nextSerial) nextSerial = serialNumber + 1;
+      return {
+        ...q,
+        id: uid('q'),
+        serialNumber,
+        createdAt: now,
+        updatedAt: now,
+      };
+    });
+
+    const reversedBatch = [...created].reverse();
     if (store.adminSnapshot) {
-      store.adminSnapshot.questions.unshift(...created);
+      store.adminSnapshot.questions.unshift(...reversedBatch);
     }
-    runWriteThrough(() => adminService.bulkImportQuestions(items));
+    store.questions.unshift(...reversedBatch);
+    runWriteThrough(() =>
+      adminService.bulkImportQuestions(created)
+    );
     return created.length;
   },
 

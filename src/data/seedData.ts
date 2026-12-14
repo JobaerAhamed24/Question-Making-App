@@ -72,22 +72,430 @@ const groups: AcademicGroup[] = structuredClone(NCTB_GROUPS);
 
 const subjects: Subject[] = structuredClone(NCTB_SUBJECTS);
 
-const chapters: Chapter[] = subjects.map((subject, index) => ({
-  id: `ch-${subject.id}-1`,
-  subjectId: subject.id,
-  chapterNumber: 1,
-  name: index % 3 === 0 ? 'Numbers and Operations' : index % 3 === 1 ? 'Living World' : 'Reading Skills',
-  nameBn: index % 3 === 0 ? 'সংখ্যা ও প্রক্রিয়া' : index % 3 === 1 ? 'জীবজগৎ' : 'পঠন দক্ষতা',
-  isActive: true,
-}));
+function buildSubjectChaptersAndTopics(subjectList: Subject[]): { chapters: Chapter[]; topics: Topic[] } {
+  const generatedChapters: Chapter[] = [];
+  const generatedTopics: Topic[] = [];
 
-const topics: Topic[] = chapters.map((chapter) => ({
-  id: `topic-${chapter.id}`,
-  chapterId: chapter.id,
-  name: 'Introduction',
-  nameBn: 'পরিচিতি',
-  isActive: true,
-}));
+  const getTemplates = (sub: Subject): Array<{ name: string; nameBn: string; topics: Array<{ name: string; nameBn: string }> }> => {
+    const id = sub.id.toLowerCase();
+    const en = sub.name.toLowerCase();
+
+    if (id.includes('bangla-2') || en.includes('bangla 2nd')) {
+      return [
+        {
+          name: 'Language & Phonology',
+          nameBn: 'ভাষা ও ধ্বনিতত্ত্ব',
+          topics: [
+            { name: 'Origin and Nature of Bangla Language', nameBn: 'বাংলা ভাষার উৎপত্তি ও বৈশিষ্ট্য' },
+            { name: 'Vowels, Consonants and Pronunciation Rules', nameBn: 'ধ্বনি, বর্ণ ও উচ্চারণ বিধি' },
+          ],
+        },
+        {
+          name: 'Word Formation & Grammar',
+          nameBn: 'শব্দগঠন ও ব্যাকরণ',
+          topics: [
+            { name: 'Parts of Speech & Sandhi', nameBn: 'পদ প্রকরণ ও সন্ধি' },
+            { name: 'Samas, Prefixes & Suffixes', nameBn: 'সমাস, উপসর্গ ও প্রত্যয়' },
+          ],
+        },
+        {
+          name: 'Composition & Writing',
+          nameBn: 'নির্মিতি ও রচনা',
+          topics: [
+            { name: 'Summary, Precis & Amplification', nameBn: 'সারাংশ, সারমর্ম ও ভাবসম্প্রসারণ' },
+            { name: 'Formal Letters, Reports & Essays', nameBn: 'আবেদনপত্র, প্রতিবেদন ও প্রবন্ধ রচনা' },
+          ],
+        },
+      ];
+    }
+
+    if (id.includes('bangla')) {
+      return [
+        {
+          name: 'Prose & Short Stories',
+          nameBn: 'গদ্য ও ছোটগল্প',
+          topics: [
+            { name: 'Theme, Plot & Character Analysis', nameBn: 'মূলভাব, কাহিনি ও চরিত্র বিশ্লেষণ' },
+            { name: 'Author Introduction & Vocabulary', nameBn: 'লেখক পরিচিতি ও শব্দার্থ' },
+          ],
+        },
+        {
+          name: 'Poetry & Rhymes',
+          nameBn: 'পদ্য ও কবিতা',
+          topics: [
+            { name: 'Poetic Imagery & Central Theme', nameBn: 'কবিতার মূলভাব ও কাব্যসৌন্দর্য' },
+            { name: 'Explanations & Creative Questions', nameBn: 'ব্যাখ্যা ও সৃজনশীল অনুশীলন' },
+          ],
+        },
+        {
+          name: 'Supplementary Reader & Drama',
+          nameBn: 'সহপাঠ ও নাটক',
+          topics: [
+            { name: 'Novel & Drama Appreciation', nameBn: 'উপন্যাস ও নাটক পাঠ বিশ্লেষণ' },
+          ],
+        },
+      ];
+    }
+
+    if (id.includes('english-2') || en.includes('english 2nd')) {
+      return [
+        {
+          name: 'Parts of Speech, Articles & Prepositions',
+          nameBn: 'পার্টস অব স্পিচ, আর্টিকেল ও প্রিপজিশন',
+          topics: [
+            { name: 'Use of Articles & Appropriate Prepositions', nameBn: 'আর্টিকেল ও প্রিপজিশনের ব্যবহার' },
+            { name: 'Modifiers & Connectors', nameBn: 'মডিফায়ার ও লিংকিং ওয়ার্ডস' },
+          ],
+        },
+        {
+          name: 'Tense, Voice & Narration',
+          nameBn: 'টেন্স, ভয়েস ও ন্যারেশন',
+          topics: [
+            { name: 'Right Form of Verbs', nameBn: 'ক্রিয়ার সঠিক রূপ' },
+            { name: 'Changing Sentences & Speech', nameBn: 'বাক্য রূপান্তর ও উক্তি পরিবর্তন' },
+          ],
+        },
+        {
+          name: 'Composition & Formal Writing',
+          nameBn: 'কম্পোজিশন ও ফরমাল রাইটিং',
+          topics: [
+            { name: 'Paragraph, Application & Email Writing', nameBn: 'প্যারাগ্রাফ, আবেদনপত্র ও ইমেইল' },
+            { name: 'Essay & Report Writing', nameBn: 'রচনা ও প্রতিবেদন লিখন' },
+          ],
+        },
+      ];
+    }
+
+    if (id.includes('english')) {
+      return [
+        {
+          name: 'Reading Comprehension',
+          nameBn: 'রিডিং কম্প্রিহেনশন',
+          topics: [
+            { name: 'Seen Passage & Vocabulary', nameBn: 'সিন প্যাসেজ ও শব্দভাণ্ডার' },
+            { name: 'Information Transfer & Summary', nameBn: 'তথ্য স্থানান্তর ও সারসংক্ষেপ' },
+          ],
+        },
+        {
+          name: 'Cloze Test & Rearranging',
+          nameBn: 'ক্লোজ টেস্ট ও রিঅ্যারেঞ্জিং',
+          topics: [
+            { name: 'Fill in the Blanks with & without Clues', nameBn: 'ক্লুসহ ও ক্লুবিহীন শূন্যস্থান পূরণ' },
+            { name: 'Rearranging Sentences', nameBn: 'বাক্য সাজানো' },
+          ],
+        },
+        {
+          name: 'Guided & Creative Writing',
+          nameBn: 'গাইডেড ও ক্রিয়েটিভ রাইটিং',
+          topics: [
+            { name: 'Story Completion & Dialogue Writing', nameBn: 'গল্প সম্পূর্ণকরণ ও সংলাপ রচনা' },
+          ],
+        },
+      ];
+    }
+
+    if (id.includes('physics-2')) {
+      return [
+        {
+          name: 'Thermodynamics',
+          nameBn: 'তাপগতিবিদ্যা',
+          topics: [
+            { name: 'Laws of Thermodynamics', nameBn: 'তাপগতিবিদ্যার সূত্রাবলি' },
+            { name: 'Heat Engine & Entropy', nameBn: 'তাপ ইঞ্জিন ও এনট্রপি' },
+          ],
+        },
+        {
+          name: 'Electrostatics & Current Electricity',
+          nameBn: 'স্থির তড়িৎ ও চল তড়িৎ',
+          topics: [
+            { name: "Coulomb's Law & Electric Potential", nameBn: 'কুলম্বের সূত্র ও তড়িৎ বিভব' },
+            { name: "Ohm's Law & Kirchhoff's Circuits", nameBn: 'ওহমের সূত্র ও কার্শফের বর্তনী' },
+          ],
+        },
+        {
+          name: 'Optics & Modern Physics',
+          nameBn: 'আলোকবিজ্ঞান ও আধুনিক পদার্থবিজ্ঞান',
+          topics: [
+            { name: 'Interference & Diffraction of Light', nameBn: 'আলোর ব্যতিচার ও অপবর্তন' },
+            { name: 'Photoelectric Effect & Nuclear Physics', nameBn: 'আলোক তড়িৎ ক্রিয়া ও নিউক্লিয়ার পদার্থবিজ্ঞান' },
+          ],
+        },
+      ];
+    }
+
+    if (id.includes('physics')) {
+      return [
+        {
+          name: 'Physical World & Measurement',
+          nameBn: 'ভৌত জগৎ ও পরিমাপ',
+          topics: [
+            { name: 'Units, Dimensions & Errors', nameBn: 'একক, মাত্রা ও ত্রুটি বিশ্লেষণ' },
+            { name: 'Vectors & Scalar Quantities', nameBn: 'ভেক্টর ও স্কেলার রাশি' },
+          ],
+        },
+        {
+          name: 'Motion, Force & Newtonian Mechanics',
+          nameBn: 'গতি, বল ও নিউটনিয়ান বলবিদ্যা',
+          topics: [
+            { name: 'Equations of Motion', nameBn: 'গতির সমীকরণসমূহ' },
+            { name: "Newton's Laws & Momentum", nameBn: 'নিউটনের সূত্র ও ভরবেগ' },
+          ],
+        },
+        {
+          name: 'Work, Power & Energy',
+          nameBn: 'কাজ, ক্ষমতা ও শক্তি',
+          topics: [
+            { name: 'Kinetic & Potential Energy', nameBn: 'গতিশক্তি ও বিভবশক্তি' },
+            { name: 'Conservation of Energy', nameBn: 'শক্তির সংরক্ষণশীলতা নীতি' },
+          ],
+        },
+      ];
+    }
+
+    if (id.includes('chemistry-2')) {
+      return [
+        {
+          name: 'Environmental Chemistry',
+          nameBn: 'পরিবেশ রসায়ন',
+          topics: [
+            { name: 'Gas Laws & Ideal Gas Equation', nameBn: 'গ্যাসের সূত্র ও আদর্শ গ্যাস সমীকরণ' },
+            { name: 'Acid-Base Theories & Water Pollution', nameBn: 'অম্ল-ক্ষারক মতবাদ ও পানি দূষণ' },
+          ],
+        },
+        {
+          name: 'Organic Chemistry',
+          nameBn: 'জৈব রসায়ন',
+          topics: [
+            { name: 'Hydrocarbons & Functional Groups', nameBn: 'হাইড্রোকার্বন ও কার্যকরী মূলক' },
+            { name: 'Reaction Mechanisms & Isomerism', nameBn: 'বিক্রিয়া কৌশল ও সমানুতা' },
+          ],
+        },
+      ];
+    }
+
+    if (id.includes('chemistry')) {
+      return [
+        {
+          name: 'Structure of Matter & Atomic Models',
+          nameBn: 'পদার্থের গঠন ও পরমাণু মডেল',
+          topics: [
+            { name: 'Electron Configuration & Quantum Numbers', nameBn: 'ইলেকট্রন বিন্যাস ও কোয়ান্টাম সংখ্যা' },
+            { name: 'Periodic Table & Chemical Bonding', nameBn: 'পর্যায় সারণি ও রাসায়নিক বন্ধন' },
+          ],
+        },
+        {
+          name: 'Chemical Changes & Equilibrium',
+          nameBn: 'রাসায়নিক পরিবর্তন ও সাম্যাবস্থা',
+          topics: [
+            { name: 'Reaction Rate & Equilibrium Constant', nameBn: 'বিক্রিয়ার হার ও সাম্যধ্রুবক' },
+            { name: 'pH Scale & Buffer Solutions', nameBn: 'pH স্কেল ও বাফার দ্রবণ' },
+          ],
+        },
+      ];
+    }
+
+    if (id.includes('biology-2')) {
+      return [
+        {
+          name: 'Animal Diversity & Classification',
+          nameBn: 'প্রাণীর বিভিন্নতা ও শ্রেণিবিন্যাস',
+          topics: [
+            { name: 'Basis of Classification & Phyla', nameBn: 'শ্রেণিবিন্যাসের ভিত্তি ও পর্বসমূহ' },
+          ],
+        },
+        {
+          name: 'Human Physiology',
+          nameBn: 'মানব শারীরতত্ত্ব',
+          topics: [
+            { name: 'Digestion, Blood Circulation & Respiration', nameBn: 'পরিপাক, রক্ত সংবহন ও শ্বসন' },
+            { name: 'Genetics & Evolution', nameBn: 'জিনতত্ত্ব ও বিবর্তন' },
+          ],
+        },
+      ];
+    }
+
+    if (id.includes('biology')) {
+      return [
+        {
+          name: 'Cell & Its Structure',
+          nameBn: 'কোষ ও এর গঠন',
+          topics: [
+            { name: 'Cell Organelles & DNA Structure', nameBn: 'কোষীয় অঙ্গাণু ও ডিএনএ গঠন' },
+            { name: 'Cell Division: Mitosis & Meiosis', nameBn: 'কোষ বিভাজন: মাইটোসিস ও মিয়োসিস' },
+          ],
+        },
+        {
+          name: 'Plant Physiology & Tissue Systems',
+          nameBn: 'উদ্ভিদ শারীরতত্ত্ব ও টিস্যুতন্ত্র',
+          topics: [
+            { name: 'Photosynthesis & Respiration', nameBn: 'সালোকসংশ্লেষণ ও শ্বসন' },
+          ],
+        },
+      ];
+    }
+
+    if (id.includes('hmath-2')) {
+      return [
+        {
+          name: 'Complex Numbers & Polynomials',
+          nameBn: 'জটিল সংখ্যা ও বহুপদী',
+          topics: [
+            { name: 'Modulus, Argument & Roots', nameBn: 'মডুলাস, আর্গুমেন্ট ও মূল নির্ণয়' },
+            { name: 'Quadratic & Cubic Equations', nameBn: 'দ্বিঘাত ও ত্রিঘাত সমীকরণ' },
+          ],
+        },
+        {
+          name: 'Conics & Mechanics',
+          nameBn: 'কনিক ও বলবিদ্যা',
+          topics: [
+            { name: 'Parabola, Ellipse & Hyperbola', nameBn: 'পরাবৃত্ত, উপবৃত্ত ও অধিবৃত্ত' },
+          ],
+        },
+      ];
+    }
+
+    if (id.includes('hmath') || id.includes('math')) {
+      return [
+        {
+          name: 'Numbers, Sets & Functions',
+          nameBn: 'সংখ্যা, সেট ও ফাংশন',
+          topics: [
+            { name: 'Real Numbers & Operations', nameBn: 'বাস্তব সংখ্যা ও প্রক্রিয়া' },
+            { name: 'Sets, Relations & Functions', nameBn: 'সেট, অন্বয় ও ফাংশন' },
+          ],
+        },
+        {
+          name: 'Algebraic Expressions & Equations',
+          nameBn: 'বীজগণিতীয় রাশি ও সমীকরণ',
+          topics: [
+            { name: 'Factorization & Formulas', nameBn: 'উৎপাদকে বিশ্লেষণ ও সূত্রাবলি' },
+            { name: 'Linear & Quadratic Equations', nameBn: 'সরল ও দ্বিঘাত সমীকরণ' },
+          ],
+        },
+        {
+          name: 'Geometry & Mensuration',
+          nameBn: 'জ্যামিতি ও পরিমিতি',
+          topics: [
+            { name: 'Triangles, Circles & Theorems', nameBn: 'ত্রিভুজ, বৃত্ত ও উপপাদ্য' },
+            { name: 'Area & Volume Calculations', nameBn: 'ক্ষেত্রফল ও আয়তন নির্ণয়' },
+          ],
+        },
+      ];
+    }
+
+    if (id.includes('ict')) {
+      return [
+        {
+          name: 'Information Technology & Global Village',
+          nameBn: 'তথ্য ও যোগাযোগ প্রযুক্তি ও বিশ্বগ্রাম',
+          topics: [
+            { name: 'Global Village & Communication Systems', nameBn: 'বিশ্বগ্রাম ও কমিউনিকেশন সিস্টেমস' },
+            { name: 'Networking & Internet Security', nameBn: 'নেটওয়ার্কিং ও সাইবার নিরাপত্তা' },
+          ],
+        },
+        {
+          name: 'Number Systems, Digital Logic & Programming',
+          nameBn: 'সংখ্যা পদ্ধতি, ডিজিটাল ডিভাইস ও প্রোগ্রামিং',
+          topics: [
+            { name: 'Binary, Octal & Hexadecimal Conversion', nameBn: 'সংখ্যা পদ্ধতি রূপান্তর' },
+            { name: 'Logic Gates, HTML & C Programming', nameBn: 'লজিক গেট, HTML ও প্রোগ্রামিং' },
+          ],
+        },
+      ];
+    }
+
+    if (id.includes('accounting')) {
+      return [
+        {
+          name: 'Introduction to Accounting & Transactions',
+          nameBn: 'হিসাববিজ্ঞান পরিচিতি ও লেনদেন',
+          topics: [
+            { name: 'Accounting Equation & Double Entry', nameBn: 'হিসাব সমীকরণ ও দুতরফা দাখিলা পদ্ধতি' },
+            { name: 'Journal, Ledger & Trial Balance', nameBn: 'জাবেদা, খতিয়ান ও রেওয়ামিল' },
+          ],
+        },
+        {
+          name: 'Financial Statements & Costing',
+          nameBn: 'আর্থিক বিবরণী ও ব্যয় হিসাব',
+          topics: [
+            { name: 'Income Statement & Balance Sheet', nameBn: 'বিশদ আয় বিবরণী ও আর্থিক অবস্থার বিবরণী' },
+          ],
+        },
+      ];
+    }
+
+    if (id.includes('science')) {
+      return [
+        {
+          name: 'Living World & Environment',
+          nameBn: 'জীবজগৎ ও পরিবেশ',
+          topics: [
+            { name: 'Classification of Living Organisms', nameBn: 'জীবের শ্রেণিবিন্যাস ও বৈশিষ্ট্য' },
+            { name: 'Ecosystem & Biodiversity', nameBn: 'বাস্তুতন্ত্র ও জীববৈচিত্র্য' },
+          ],
+        },
+        {
+          name: 'Matter, Energy & Motion',
+          nameBn: 'পদার্থ, শক্তি ও গতি',
+          topics: [
+            { name: 'States of Matter & Chemical Reactions', nameBn: 'পদার্থের অবস্থা ও রাসায়নিক বিক্রিয়া' },
+            { name: 'Light, Sound & Electricity', nameBn: 'আলো, শব্দ ও বিদ্যুৎ' },
+          ],
+        },
+      ];
+    }
+
+    return [
+      {
+        name: `Core Concepts of ${sub.name}`,
+        nameBn: `${sub.nameBn} — মৌলিক ধারণা`,
+        topics: [
+          { name: 'Introduction & Key Principles', nameBn: 'পরিচিতি ও মূল নীতিমালা' },
+          { name: 'Foundational Terms & Examples', nameBn: 'মৌলিক পরিভাষা ও উদাহরণ' },
+        ],
+      },
+      {
+        name: `Applied Studies in ${sub.name}`,
+        nameBn: `${sub.nameBn} — বিশ্লেষণ ও প্রয়োগ`,
+        topics: [
+          { name: 'Analytical Exercises & Practice', nameBn: 'বিশ্লেষণধর্মী অনুশীলন ও প্রয়োগ' },
+        ],
+      },
+    ];
+  };
+
+  for (const subject of subjectList) {
+    const templates = getTemplates(subject);
+    templates.forEach((tpl, idx) => {
+      const chNum = idx + 1;
+      const chId = `ch-${subject.id}-${chNum}`;
+      generatedChapters.push({
+        id: chId,
+        subjectId: subject.id,
+        chapterNumber: chNum,
+        name: tpl.name,
+        nameBn: tpl.nameBn,
+        displayOrder: chNum,
+        curriculumVersion: 'NCTB-2025',
+        isActive: true,
+      });
+      tpl.topics.forEach((t, tIdx) => {
+        generatedTopics.push({
+          id: tIdx === 0 ? `topic-${chId}` : `topic-${chId}-${tIdx + 1}`,
+          chapterId: chId,
+          name: t.name,
+          nameBn: t.nameBn,
+          displayOrder: tIdx + 1,
+          isActive: true,
+        });
+      });
+    });
+  }
+
+  return { chapters: generatedChapters, topics: generatedTopics };
+}
+
+const { chapters, topics } = buildSubjectChaptersAndTopics(subjects);
 
 const questionTypes: QuestionType[] = [
   { id: 'qt-mcq', code: 'mcq', name: 'Multiple Choice', nameBn: 'বহুনির্বাচনি', defaultMarks: 1, isActive: true },
@@ -149,7 +557,7 @@ const users: UserProfile[] = [
     email: 'tanvir@example.com',
     phone: '01711000113',
     institution: 'সেন্ট জোসেফ উচ্চ মাধ্যমিক বিদ্যালয়',
-    classId: 'cls-10',
+    classId: 'cls-9',
     bio: 'এসএসসি পরীক্ষার্থী, পদার্থবিজ্ঞান ও উচ্চতর গণিত প্রিয় বিষয়।',
     role: 'student',
     status: 'active',
@@ -194,7 +602,7 @@ const users: UserProfile[] = [
     email: 'mehedi@example.com',
     phone: '01711000116',
     institution: 'নটর ডেম কলেজ স্কুল শাখা',
-    classId: 'cls-10',
+    classId: 'cls-9',
     bio: 'জ্যামিতি ও বীজগণিত অনুশীলন।',
     role: 'student',
     status: 'active',
@@ -226,7 +634,7 @@ const users: UserProfile[] = [
 
 interface RawMcqSeed {
   id: string;
-  level: 6 | 7 | 8 | 9 | 10;
+  level: 6 | 7 | 8 | 9;
   subjectKey: 'math' | 'science' | 'english';
   language: 'bn' | 'en';
   difficulty: 'easy' | 'medium' | 'hard';
@@ -470,10 +878,10 @@ const rawMcqSeeds: RawMcqSeed[] = [
     correctIndex: 2,
     explanation: 'বায়ুমণ্ডলে প্রায় ৭৮.০৯% নাইট্রোজেন এবং প্রায় ২০.৯৫% অক্সিজেন থাকে।',
   },
-  // Class 10 Mathematics (10 MCQs)
+  // Class 9-10 Mathematics (9 MCQs)
   {
-    id: 'q-10-math-mcq-2',
-    level: 10,
+    id: 'q-9-math-mcq-2',
+    level: 9,
     subjectKey: 'math',
     language: 'bn',
     difficulty: 'easy',
@@ -483,8 +891,8 @@ const rawMcqSeeds: RawMcqSeed[] = [
     explanation: 'sin 30° = ১/২ এবং cos 60° = ১/২; অতএব ১/২ + ১/২ = ১।',
   },
   {
-    id: 'q-10-math-mcq-3',
-    level: 10,
+    id: 'q-9-math-mcq-3',
+    level: 9,
     subjectKey: 'math',
     language: 'bn',
     difficulty: 'medium',
@@ -494,8 +902,8 @@ const rawMcqSeeds: RawMcqSeed[] = [
     explanation: '(x - 2)(x - 3) = 0; সুতরাং মূলদ্বয় ২ এবং ৩।',
   },
   {
-    id: 'q-10-math-mcq-4',
-    level: 10,
+    id: 'q-9-math-mcq-4',
+    level: 9,
     subjectKey: 'math',
     language: 'bn',
     difficulty: 'medium',
@@ -505,8 +913,8 @@ const rawMcqSeeds: RawMcqSeed[] = [
     explanation: '2⁵ = 32, তাই log₂(32) = 5।',
   },
   {
-    id: 'q-10-math-mcq-5',
-    level: 10,
+    id: 'q-9-math-mcq-5',
+    level: 9,
     subjectKey: 'math',
     language: 'bn',
     difficulty: 'easy',
@@ -516,8 +924,8 @@ const rawMcqSeeds: RawMcqSeed[] = [
     explanation: 'n(n+1)/2 = ১০ × ১১ / ২ = ৫৫।',
   },
   {
-    id: 'q-10-math-mcq-6',
-    level: 10,
+    id: 'q-9-math-mcq-6',
+    level: 9,
     subjectKey: 'math',
     language: 'bn',
     difficulty: 'hard',
@@ -527,8 +935,8 @@ const rawMcqSeeds: RawMcqSeed[] = [
     explanation: 'সিলিন্ডারের বক্রতলের ক্ষেত্রফল = ভূমির পরিধি × উচ্চতা = 2πrh।',
   },
   {
-    id: 'q-10-math-mcq-7',
-    level: 10,
+    id: 'q-9-math-mcq-7',
+    level: 9,
     subjectKey: 'math',
     language: 'bn',
     difficulty: 'medium',
@@ -538,8 +946,8 @@ const rawMcqSeeds: RawMcqSeed[] = [
     explanation: 'ত্রিকোণমিতিক অভেদ অনুযায়ী sec²θ - tan²θ = 1।',
   },
   {
-    id: 'q-10-math-mcq-8',
-    level: 10,
+    id: 'q-9-math-mcq-8',
+    level: 9,
     subjectKey: 'math',
     language: 'bn',
     difficulty: 'medium',
@@ -549,8 +957,8 @@ const rawMcqSeeds: RawMcqSeed[] = [
     explanation: 'n = ১০ বসালে ২(১০) - ১ = ১৯।',
   },
   {
-    id: 'q-10-math-mcq-9',
-    level: 10,
+    id: 'q-9-math-mcq-9',
+    level: 9,
     subjectKey: 'math',
     language: 'bn',
     difficulty: 'easy',
@@ -560,8 +968,8 @@ const rawMcqSeeds: RawMcqSeed[] = [
     explanation: 'অর্ধবৃত্তস্থ কোণ সর্বদা এক সমকোণ বা ৯০°।',
   },
   {
-    id: 'q-10-math-mcq-10',
-    level: 10,
+    id: 'q-9-math-mcq-10',
+    level: 9,
     subjectKey: 'math',
     language: 'bn',
     difficulty: 'hard',
@@ -806,7 +1214,7 @@ function createSeedExams(): LiveExam[] {
 
   const c8MathIds = questions.filter((q) => q.classId === 'cls-8' && q.subjectId === 'sub-8-math' && q.questionTypeCode === 'mcq' && q.status === 'published').map((q) => q.id);
   const c9SciIds = questions.filter((q) => q.classId === 'cls-9' && q.subjectId === 'sub-9-science' && q.questionTypeCode === 'mcq' && q.status === 'published').map((q) => q.id);
-  const c10MathIds = questions.filter((q) => q.classId === 'cls-10' && q.subjectId === 'sub-10-math' && q.questionTypeCode === 'mcq' && q.status === 'published').map((q) => q.id);
+  const c9MathIds = questions.filter((q) => q.classId === 'cls-9' && q.subjectId === 'sub-9-math' && q.questionTypeCode === 'mcq' && q.status === 'published').map((q) => q.id);
   const c8EngIds = questions.filter((q) => q.classId === 'cls-8' && q.subjectId === 'sub-8-english' && q.questionTypeCode === 'mcq' && q.status === 'published').map((q) => q.id);
 
   return [
@@ -830,7 +1238,7 @@ function createSeedExams(): LiveExam[] {
     },
     {
       id: 'exam-live-science-9',
-      title: 'নবম শ্রেণি সাধারণ বিজ্ঞান — কোষ ও শক্তি মডেল টেস্ট',
+      title: 'নবম-দশম শ্রেণি সাধারণ বিজ্ঞান — কোষ ও শক্তি মডেল টেস্ট',
       description: 'উদ্ভিদ কোষ, আলো, শব্দ ও স্বাস্থ্যবিজ্ঞানের ওপর দ্রুতগতির ১০ মিনিটের লাইভ পরীক্ষা।',
       classId: 'cls-9',
       subjectId: 'sub-9-science',
@@ -849,14 +1257,14 @@ function createSeedExams(): LiveExam[] {
     {
       id: 'exam-private-math-10',
       title: 'এসএসসি গণিত স্পেশাল (প্রাইভেট ব্যাচ)',
-      description: 'দশম শ্রেণির ত্রিকোণমিতি, লগারিদম ও জ্যামিতির বিশেষ প্রাইভেট পরীক্ষা। (টেস্ট কোড: MATH2026)',
-      classId: 'cls-10',
-      subjectId: 'sub-10-math',
-      questionIds: c10MathIds,
+      description: 'নবম-দশম শ্রেণির ত্রিকোণমিতি, লগারিদম ও জ্যামিতির বিশেষ প্রাইভেট পরীক্ষা। (টেস্ট কোড: MATH2026)',
+      classId: 'cls-9',
+      subjectId: 'sub-9-math',
+      questionIds: c9MathIds,
       durationMinutes: 12,
       marksPerQuestion: 1,
       negativeMarkingPerWrong: 0.25,
-      totalMarks: c10MathIds.length * 1,
+      totalMarks: c9MathIds.length * 1,
       startsAt: hours(-1),
       endsAt: hours(72),
       accessMode: 'private',
@@ -931,7 +1339,7 @@ function createSeedAttempts(): ExamAttempt[] {
     {
       id: 'att-2',
       examId: 'exam-live-science-9',
-      examTitle: 'নবম শ্রেণি সাধারণ বিজ্ঞান — কোষ ও শক্তি মডেল টেস্ট',
+      examTitle: 'নবম-দশম শ্রেণি সাধারণ বিজ্ঞান — কোষ ও শক্তি মডেল টেস্ট',
       classId: 'cls-9',
       subjectId: 'sub-9-science',
       userId: 'u-student-active',
@@ -952,7 +1360,7 @@ function createSeedAttempts(): ExamAttempt[] {
     {
       id: 'att-3',
       examId: 'exam-live-science-9',
-      examTitle: 'নবম শ্রেণি সাধারণ বিজ্ঞান — কোষ ও শক্তি মডেল টেস্ট',
+      examTitle: 'নবম-দশম শ্রেণি সাধারণ বিজ্ঞান — কোষ ও শক্তি মডেল টেস্ট',
       classId: 'cls-9',
       subjectId: 'sub-9-science',
       userId: 'u-student-samira',
@@ -1015,7 +1423,7 @@ function createSeedAttempts(): ExamAttempt[] {
     {
       id: 'att-6',
       examId: 'exam-live-science-9',
-      examTitle: 'নবম শ্রেণি সাধারণ বিজ্ঞান — কোষ ও শক্তি মডেল টেস্ট',
+      examTitle: 'নবম-দশম শ্রেণি সাধারণ বিজ্ঞান — কোষ ও শক্তি মডেল টেস্ট',
       classId: 'cls-9',
       subjectId: 'sub-9-science',
       userId: 'u-student-rafiq',
@@ -1037,8 +1445,8 @@ function createSeedAttempts(): ExamAttempt[] {
       id: 'att-7',
       examId: 'exam-private-math-10',
       examTitle: 'এসএসসি গণিত স্পেশাল (প্রাইভেট ব্যাচ)',
-      classId: 'cls-10',
-      subjectId: 'sub-10-math',
+      classId: 'cls-9',
+      subjectId: 'sub-9-math',
       userId: 'u-student-unsub',
       userName: 'তানভীর হাসান',
       answers: {},
@@ -1057,7 +1465,7 @@ function createSeedAttempts(): ExamAttempt[] {
     {
       id: 'att-8',
       examId: 'exam-live-science-9',
-      examTitle: 'নবম শ্রেণি সাধারণ বিজ্ঞান — কোষ ও শক্তি মডেল টেস্ট',
+      examTitle: 'নবম-দশম শ্রেণি সাধারণ বিজ্ঞান — কোষ ও শক্তি মডেল টেস্ট',
       classId: 'cls-9',
       subjectId: 'sub-9-science',
       userId: 'u-student-expired',
@@ -1079,8 +1487,8 @@ function createSeedAttempts(): ExamAttempt[] {
       id: 'att-9',
       examId: 'exam-private-math-10',
       examTitle: 'এসএসসি গণিত স্পেশাল (প্রাইভেট ব্যাচ)',
-      classId: 'cls-10',
-      subjectId: 'sub-10-math',
+      classId: 'cls-9',
+      subjectId: 'sub-9-math',
       userId: 'u-student-mehedi',
       userName: 'মেহেদী হাসান',
       answers: {},

@@ -423,7 +423,7 @@ export function AdminLogsSettingsPage({ mode }: { mode: 'logs' | 'settings' }) {
       resetAppearance();
       pushToast({
         title: 'UI সেটিংস রিসেট হয়েছে',
-        description: 'ডিফল্ট অ্যাপেক্স একাডেমি (নেভি ও অরেঞ্জ) থিম, Hind Siliguri ফন্ট এবং ১০০% সাইজ পুনরুদ্ধার করা হয়েছে।',
+        description: 'ডিফল্ট অ্যাপেক্স একাডেমি (নেভি ও অরেঞ্জ) থিম, Noto Sans Bengali ফন্ট এবং ১০০% সাইজ পুনরুদ্ধার করা হয়েছে।',
         variant: 'info',
       });
     };

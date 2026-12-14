@@ -786,7 +786,6 @@ export function QuestionDetailPage({ questionId }: { questionId: string }) {
             onClick={() => {
               questionBankService.toggleFavorite(user, q.id);
               bumpRevision();
-              pushToast({ title: isFav ? 'পছন্দসই থেকে সরানো হয়েছে' : 'পছন্দসইয়ে যোগ করা হয়েছে', variant: 'info' });
             }}
           >
             <Heart className={`h-3.5 w-3.5 ${isFav ? 'fill-current text-rose-400' : ''}`} />
@@ -798,7 +797,6 @@ export function QuestionDetailPage({ questionId }: { questionId: string }) {
             onClick={() => {
               questionBankService.toggleSaved(user, q.id);
               bumpRevision();
-              pushToast({ title: isSaved ? 'সংরক্ষিত থেকে সরানো হয়েছে' : 'প্রশ্ন সংরক্ষণ করা হয়েছে', variant: 'info' });
             }}
           >
             <Bookmark className={`h-3.5 w-3.5 ${isSaved ? 'fill-current text-[#EAC779]' : ''}`} />

@@ -13,6 +13,7 @@ import {
 } from 'docx';
 import type { QuestionPaper } from '../types/domain';
 import { toBanglaDigits } from './bn';
+import { stripHtmlToText } from './richText';
 import { calculatePaperTotalMarks } from './rules';
 
 export async function generatePaperDocxBlob(
@@ -22,8 +23,8 @@ export async function generatePaperDocxBlob(
   includeAnswerKey: boolean
 ): Promise<Blob> {
   const totalMarks = calculatePaperTotalMarks(paper.items);
-  const resolvedClass = paper.classLabel || className;
-  const resolvedSubject = paper.subjectLabel || subjectName;
+  const resolvedClass = stripHtmlToText(paper.classLabel || className);
+  const resolvedSubject = stripHtmlToText(paper.subjectLabel || subjectName);
 
   const children: Array<Paragraph | Table> = [];
 
@@ -32,7 +33,7 @@ export async function generatePaperDocxBlob(
       new Paragraph({
         alignment: AlignmentType.CENTER,
         spacing: { after: 60 },
-        children: [new TextRun({ text: paper.headerText, italics: true, size: 18 })],
+        children: [new TextRun({ text: stripHtmlToText(paper.headerText), italics: true, size: 18 })],
       })
     );
   }
@@ -43,7 +44,7 @@ export async function generatePaperDocxBlob(
       heading: HeadingLevel.HEADING_1,
       children: [
         new TextRun({
-          text: paper.schoolName || 'শিক্ষা প্রতিষ্ঠান',
+          text: stripHtmlToText(paper.schoolName || 'শিক্ষা প্রতিষ্ঠান'),
           bold: true,
           size: 32,
         }),
@@ -54,7 +55,7 @@ export async function generatePaperDocxBlob(
       spacing: { after: 80 },
       children: [
         new TextRun({
-          text: `${paper.examName} — ${paper.title}`,
+          text: `${stripHtmlToText(paper.examName)} — ${stripHtmlToText(paper.title)}`,
           bold: true,
           size: 24,
         }),
@@ -121,7 +122,7 @@ export async function generatePaperDocxBlob(
         spacing: { before: 180, after: 200 },
         children: [
           new TextRun({ text: 'সাধারণ নির্দেশনা: ', bold: true, size: 20 }),
-          new TextRun({ text: paper.instructions, italics: true, size: 20 }),
+          new TextRun({ text: stripHtmlToText(paper.instructions), italics: true, size: 20 }),
         ],
       })
     );
@@ -129,7 +130,10 @@ export async function generatePaperDocxBlob(
 
   paper.items.forEach((item, index) => {
     const q = item.snapshot;
-    const numBn = item.customNumber || toBanglaDigits(index + 1);
+    const rawNum = item.customNumber
+      ? stripHtmlToText(item.customNumber).replace(/\.$/, '')
+      : toBanglaDigits(index + 1);
+    const numBn = rawNum || toBanglaDigits(index + 1);
     const marksBn = toBanglaDigits(item.customMarks);
     if (q.stimulus) {
       children.push(
@@ -137,7 +141,7 @@ export async function generatePaperDocxBlob(
           spacing: { before: 160, after: 60 },
           children: [
             new TextRun({ text: `${numBn}. [উদ্দীপক] `, bold: true, size: 22 }),
-            new TextRun({ text: q.stimulus, size: 22 }),
+            new TextRun({ text: stripHtmlToText(q.stimulus), size: 22 }),
           ],
         })
       );
@@ -145,7 +149,7 @@ export async function generatePaperDocxBlob(
         new Paragraph({
           spacing: { after: 60 },
           children: [
-            new TextRun({ text: q.prompt, size: 21 }),
+            new TextRun({ text: stripHtmlToText(q.prompt), size: 21 }),
             new TextRun({ text: `   [${marksBn} নম্বর]`, bold: true, size: 20 }),
           ],
         })
@@ -156,7 +160,7 @@ export async function generatePaperDocxBlob(
           spacing: { before: 160, after: 60 },
           children: [
             new TextRun({ text: `${numBn}. `, bold: true, size: 22 }),
-            new TextRun({ text: q.prompt, size: 22 }),
+            new TextRun({ text: stripHtmlToText(q.prompt), size: 22 }),
             new TextRun({ text: `   [${marksBn} নম্বর]`, bold: true, size: 20 }),
           ],
         })
@@ -168,7 +172,13 @@ export async function generatePaperDocxBlob(
         new Paragraph({
           spacing: { before: 40, after: 60 },
           indent: { left: 360 },
-          children: [new TextRun({ text: `সমীকরণ: ${q.equationLatex}`, font: 'Courier New', size: 20 })],
+          children: [
+            new TextRun({
+              text: `সমীকরণ: ${stripHtmlToText(q.equationLatex)}`,
+              font: 'Courier New',
+              size: 20,
+            }),
+          ],
         })
       );
     }
@@ -179,7 +189,12 @@ export async function generatePaperDocxBlob(
           new Paragraph({
             indent: { left: 420 },
             spacing: { after: 30 },
-            children: [new TextRun({ text: `(${opt.label}) ${opt.text}`, size: 20 })],
+            children: [
+              new TextRun({
+                text: `(${stripHtmlToText(opt.label)}) ${stripHtmlToText(opt.text)}`,
+                size: 20,
+              }),
+            ],
           })
         );
       });
@@ -192,7 +207,10 @@ export async function generatePaperDocxBlob(
             indent: { left: 420 },
             spacing: { after: 40 },
             children: [
-              new TextRun({ text: `${part.label}) ${part.prompt} `, size: 20 }),
+              new TextRun({
+                text: `${stripHtmlToText(part.label)}) ${stripHtmlToText(part.prompt)} `,
+                size: 20,
+              }),
               new TextRun({ text: `[${toBanglaDigits(part.marks)}]`, bold: true, size: 19 }),
             ],
           })
@@ -213,9 +231,10 @@ export async function generatePaperDocxBlob(
 
     paper.items.forEach((item, index) => {
       const q = item.snapshot;
-      const answerSummary =
+      const answerSummary = stripHtmlToText(
         q.correctAnswerText ||
-        (q.subParts ? q.subParts.map((sp) => `${sp.label}) ${sp.answer}`).join(' | ') : 'পাঠ্যবইয়ের নম্বর নির্দেশিকা অনুসরণ করুন।');
+          (q.subParts ? q.subParts.map((sp) => `${sp.label}) ${sp.answer}`).join(' | ') : 'পাঠ্যবইয়ের নম্বর নির্দেশিকা অনুসরণ করুন।')
+      );
 
       children.push(
         new Paragraph({
@@ -233,7 +252,7 @@ export async function generatePaperDocxBlob(
             indent: { left: 280 },
             spacing: { after: 100 },
             children: [
-              new TextRun({ text: `ব্যাখ্যা: ${q.explanation}`, italics: true, size: 19 }),
+              new TextRun({ text: `ব্যাখ্যা: ${stripHtmlToText(q.explanation)}`, italics: true, size: 19 }),
             ],
           })
         );

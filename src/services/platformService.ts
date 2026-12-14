@@ -1,8 +1,16 @@
 import {
+  normalizeLegacyChapterId,
+  normalizeLegacyClassId,
+  normalizeLegacyGroupId,
+  normalizeLegacySubjectId,
+  normalizeLegacyTopicId,
+} from '../data/curriculumData';
+import {
   ADMISSION_CATEGORIES,
   ADMISSION_INSTITUTIONS,
   ADMISSION_SUBJECTS,
   ADMISSION_TOPICS,
+  BUILTIN_PAPERS_SEED,
   DEFAULT_PAPER_DESIGN,
   EXTENDED_NCTB_CHAPTERS,
   EXTENDED_NCTB_TOPICS,
@@ -17,6 +25,7 @@ import type {
   AdmissionInstitution,
   AdmissionSubject,
   AdmissionTopic,
+  BuiltInQuestionPaper,
   Chapter,
   KidsGameCategory,
   KidsGameConfig,
@@ -51,6 +60,7 @@ interface PlatformExtState {
   admissionTopics: AdmissionTopic[];
   savedFilters: SavedFilterPreset[];
   draftPapers: QuestionPaper[];
+  builtInPapers: BuiltInQuestionPaper[];
   learningContents: LearningContent[];
   learningComments: LearningComment[];
   kidsGames: KidsGameConfig[];
@@ -72,6 +82,7 @@ function createInitialState(): PlatformExtState {
     admissionTopics: [...ADMISSION_TOPICS],
     savedFilters: [],
     draftPapers: [],
+    builtInPapers: [...BUILTIN_PAPERS_SEED],
     learningContents: [...LEARNING_HUB_SEED],
     learningComments: [...LEARNING_COMMENTS_SEED],
     kidsGames: [...KIDS_GAME_CONFIGS_SEED],
@@ -105,17 +116,70 @@ function loadState(): PlatformExtState {
     }
     const parsed = JSON.parse(raw) as Partial<PlatformExtState>;
     const defaults = createInitialState();
+    // Ensure newly added seed questions (e.g. English Version bank) are merged into existing localStorage
+    const savedExtraQuestions = parsed.extraQuestions ?? defaults.extraQuestions;
+    const existingIds = new Set(savedExtraQuestions.map((q) => q.id));
+    const missingSeedQuestions = defaults.extraQuestions.filter((q) => !existingIds.has(q.id));
+    const mergedExtraQuestions = (
+      missingSeedQuestions.length > 0
+        ? [...savedExtraQuestions, ...missingSeedQuestions]
+        : savedExtraQuestions
+    ).map((q) => ({
+      ...q,
+      classId: normalizeLegacyClassId(q.classId),
+      groupId: normalizeLegacyGroupId(q.groupId) ?? null,
+      subjectId: normalizeLegacySubjectId(q.subjectId),
+      chapterId: normalizeLegacyChapterId(q.chapterId),
+      topicId: normalizeLegacyTopicId(q.topicId),
+    }));
+
+    const normalizedDraftPapers = (parsed.draftPapers ?? defaults.draftPapers).map((p) => ({
+      ...p,
+      classId: normalizeLegacyClassId(p.classId),
+      subjectId: normalizeLegacySubjectId(p.subjectId),
+      items: p.items.map((item) => ({
+        ...item,
+        snapshot: {
+          ...item.snapshot,
+          classId: normalizeLegacyClassId(item.snapshot.classId),
+          subjectId: normalizeLegacySubjectId(item.snapshot.subjectId),
+          chapterId: normalizeLegacyChapterId(item.snapshot.chapterId),
+        },
+      })),
+    }));
+
+    const normalizedLearningContents = (parsed.learningContents ?? defaults.learningContents).map((lc) => ({
+      ...lc,
+      classNameBn: lc.classNameBn
+        .replace('নবম–দশম শ্রেণি', 'নবম-দশম শ্রেণি')
+        .replace('একাদশ–দ্বাদশ শ্রেণি', 'একাদশ-দ্বাদশ শ্রেণি'),
+    }));
+
+    const savedBuiltIn = parsed.builtInPapers ?? defaults.builtInPapers;
+    const savedBuiltInIds = new Set(savedBuiltIn.map((bp) => bp.id));
+    const missingSeedBuiltIn = defaults.builtInPapers.filter((bp) => !savedBuiltInIds.has(bp.id));
+    const mergedBuiltIn = (
+      missingSeedBuiltIn.length > 0 ? [...savedBuiltIn, ...missingSeedBuiltIn] : savedBuiltIn
+    ).map((bp) => ({
+      ...bp,
+      classId: normalizeLegacyClassId(bp.classId),
+      groupId: normalizeLegacyGroupId(bp.groupId) ?? null,
+      subjectId: normalizeLegacySubjectId(bp.subjectId),
+      chapterIds: (bp.chapterIds || []).map((cid) => normalizeLegacyChapterId(cid)),
+    }));
+
     return {
       extraChapters: parsed.extraChapters ?? defaults.extraChapters,
       extraTopics: parsed.extraTopics ?? defaults.extraTopics,
-      extraQuestions: parsed.extraQuestions ?? defaults.extraQuestions,
+      extraQuestions: mergedExtraQuestions,
       admissionCategories: parsed.admissionCategories ?? defaults.admissionCategories,
       admissionInstitutions: parsed.admissionInstitutions ?? defaults.admissionInstitutions,
       admissionSubjects: parsed.admissionSubjects ?? defaults.admissionSubjects,
       admissionTopics: parsed.admissionTopics ?? defaults.admissionTopics,
       savedFilters: parsed.savedFilters ?? defaults.savedFilters,
-      draftPapers: parsed.draftPapers ?? defaults.draftPapers,
-      learningContents: parsed.learningContents ?? defaults.learningContents,
+      draftPapers: normalizedDraftPapers,
+      builtInPapers: mergedBuiltIn,
+      learningContents: normalizedLearningContents,
       learningComments: parsed.learningComments ?? defaults.learningComments,
       kidsGames: parsed.kidsGames ?? defaults.kidsGames,
       activityFeed: parsed.activityFeed ?? defaults.activityFeed,
@@ -187,10 +251,10 @@ export const platformService = {
     };
 
     const byKey = new Map<string, Chapter>();
-    [...base, ...ext]
+    [...ext, ...base]
       .filter((ch) => ch.isActive && matchSubject(ch))
       .forEach((ch) => {
-        const key = `${ch.chapterNumber}-${ch.nameBn.trim()}`;
+        const key = String(ch.chapterNumber);
         if (!byKey.has(key)) byKey.set(key, ch);
       });
 
@@ -200,16 +264,15 @@ export const platformService = {
 
     if (found.length > 0) return found;
 
-    // Clean, transparent pending-verification fallback chapters for classes whose detailed official chapter/topic breakdown awaits admin verification
     return [
       {
         id: `ch-pend-${subject.id}-1`,
         subjectId: subject.id,
         chapterNumber: 1,
-        name: 'Chapter 1 (Curriculum Pending Admin Verification)',
-        nameBn: `অধ্যায় ১: ${subject.nameBn} — মৌলিক ধারণা`,
+        name: `${subject.name} — Core Concepts`,
+        nameBn: `${subject.nameBn} — মৌলিক ধারণা`,
         displayOrder: 1,
-        sourceRef: 'NCTB পাঠ্যবই (অ্যাডমিন যাচাইকরণ অপেক্ষমাণ)',
+        sourceRef: 'NCTB পাঠ্যবই',
         curriculumVersion: 'NCTB-2025',
         pendingVerification: true,
         isActive: true,
@@ -218,10 +281,10 @@ export const platformService = {
         id: `ch-pend-${subject.id}-2`,
         subjectId: subject.id,
         chapterNumber: 2,
-        name: 'Chapter 2 (Curriculum Pending Admin Verification)',
-        nameBn: `অধ্যায় ২: ${subject.nameBn} — অনুশীলন ও প্রয়োগ`,
+        name: `${subject.name} — Practice & Application`,
+        nameBn: `${subject.nameBn} — অনুশীলন ও প্রয়োগ`,
         displayOrder: 2,
-        sourceRef: 'NCTB পাঠ্যবই (অ্যাডমিন যাচাইকরণ অপেক্ষমাণ)',
+        sourceRef: 'NCTB পাঠ্যবই',
         curriculumVersion: 'NCTB-2025',
         pendingVerification: true,
         isActive: true,
@@ -246,7 +309,7 @@ export const platformService = {
           id: `top-pend-${chId}-1`,
           chapterId: chId,
           name: 'Core Concepts & Practice',
-          nameBn: 'মূল আলোচনা ও অনুশীলন (অ্যাডমিন যাচাইকরণ অপেক্ষমাণ)',
+          nameBn: 'মূল আলোচনা ও অনুশীলন',
           displayOrder: 1,
           pendingVerification: true,
           isActive: true,
@@ -281,33 +344,40 @@ export const platformService = {
     saveState(state);
   },
 
-  // --- Unified Question Pool (Existing + Extended Academic & Admission) ---
+  // --- Unified Question Pool (Existing + Admin Uploaded + Extended Academic & Admission) ---
   getAllQuestions(user: UserProfile | null): Question[] {
     const state = loadState();
     const existing: Question[] = [];
+    const seen = new Set<string>();
+
+    const pushNormalized = (q: Question) => {
+      if (seen.has(q.id)) return;
+      seen.add(q.id);
+      existing.push({
+        ...q,
+        domain: q.domain || 'academic',
+        language: q.language || 'bn',
+        approvalStatus: q.approvalStatus || 'approved',
+      });
+    };
+
     if (user) {
       try {
-        const res = questionBankService.listQuestionsForUser(user);
-        res.forEach((q: Question) => {
-          existing.push({
-            ...q,
-            domain: q.domain || 'academic',
-            approvalStatus: q.approvalStatus || 'approved',
-          });
-        });
+        questionBankService.listQuestionsForUser(user).forEach(pushNormalized);
       } catch {
         // ignore if unauthorized
       }
     }
-    const seen = new Set(existing.map((q) => q.id));
-    const merged = [...existing];
-    state.extraQuestions.forEach((q) => {
-      if (!seen.has(q.id)) {
-        merged.push(q);
-        seen.add(q.id);
-      }
-    });
-    return merged;
+
+    // Always include published master questions from the question bank (including newly uploaded Bangla & English admin questions)
+    try {
+      questionBankService.listAllPublishedQuestions().forEach(pushNormalized);
+    } catch {
+      // ignore
+    }
+
+    state.extraQuestions.forEach(pushNormalized);
+    return existing;
   },
 
   getPreviouslyUsedQuestionIds(user: UserProfile | null): Set<string> {
@@ -337,10 +407,26 @@ export const platformService = {
       ? new Set(questionBankService.getUserFavoritesAndSaved(user.id).savedIds)
       : new Set<string>();
 
+    const allChapters = [
+      ...questionBankService.getAcademicCatalogue().chapters,
+      ...loadState().extraChapters,
+    ];
+    const selectedChapterNumbers = new Set(
+      filters.chapterIds
+        .map((id) => allChapters.find((c) => c.id === id)?.chapterNumber)
+        .filter((n): n is number => typeof n === 'number')
+    );
+
     let list = all.filter((q) => {
       if (q.status === 'archived') return false;
       const qDomain = q.domain || 'academic';
       if (qDomain !== filters.domain) return false;
+
+      // Strict Version / Language filter: Bangla Version ('bn') vs English Version ('en')
+      if (filters.language && filters.language !== 'all') {
+        const qLang = q.language || 'bn';
+        if (qLang !== filters.language) return false;
+      }
 
       // Source filters (if any selected, question must satisfy at least one selected source)
       if (filters.sources.length > 0) {
@@ -357,7 +443,7 @@ export const platformService = {
 
       if (filters.domain === 'academic') {
         if (filters.classId) {
-          // Match cls-9/cls-10 merged selection seamlessly
+          // Match cls-9/cls-10 and cls-11/cls-12 merged selections seamlessly
           const isSscPair =
             (filters.classId === 'cls-9' || filters.classId === 'cls-10') &&
             (q.classId === 'cls-9' || q.classId === 'cls-10');
@@ -382,7 +468,10 @@ export const platformService = {
         if (filters.chapterIds.length > 0) {
           // Allow pending placeholder chapters to still surface subject questions cleanly
           const onlyPending = filters.chapterIds.every((id) => id.startsWith('ch-pend-'));
-          if (!onlyPending && !filters.chapterIds.includes(q.chapterId)) return false;
+          if (!onlyPending && !filters.chapterIds.includes(q.chapterId)) {
+            const qChapterNum = allChapters.find((c) => c.id === q.chapterId)?.chapterNumber;
+            if (!qChapterNum || !selectedChapterNumbers.has(qChapterNum)) return false;
+          }
         }
         if (filters.topicIds.length > 0) {
           const onlyPendingTopics = filters.topicIds.every((id) => id.startsWith('top-pend-'));
@@ -567,6 +656,155 @@ export const platformService = {
     const state = loadState();
     state.draftPapers = state.draftPapers.filter((p) => p.id !== paperId);
     saveState(state);
+  },
+
+  // --- Built-in Class / Subject / Chapter Question Papers ---
+  listBuiltInPapers(includeUnpublished = false): BuiltInQuestionPaper[] {
+    const list = loadState().builtInPapers;
+    return includeUnpublished ? list : list.filter((p) => p.isPublished);
+  },
+
+  queryBuiltInPapers(filters: {
+    classId?: string;
+    subjectId?: string;
+    chapterIds?: string[];
+    language?: 'bn' | 'en' | 'all';
+    search?: string;
+    includeUnpublished?: boolean;
+  }): BuiltInQuestionPaper[] {
+    const base = this.listBuiltInPapers(Boolean(filters.includeUnpublished));
+    const catSubjects = questionBankService.getAcademicCatalogue().subjects;
+
+    const matchSubjectLoosely = (paperSubId: string, filterSubId: string): boolean => {
+      if (paperSubId === filterSubId) return true;
+      const cleanPaper = paperSubId.replace('sub-c', 'sub-');
+      const cleanFilter = filterSubId.replace('sub-c', 'sub-');
+      if (cleanPaper === cleanFilter) return true;
+      const pSub = catSubjects.find((s) => s.id === paperSubId || s.id === cleanPaper);
+      const fSub = catSubjects.find((s) => s.id === filterSubId || s.id === cleanFilter);
+      if (pSub && fSub && pSub.nameBn.trim() && pSub.nameBn.trim() === fSub.nameBn.trim()) {
+        return true;
+      }
+      return false;
+    };
+
+    return base.filter((bp) => {
+      if (filters.classId && normalizeLegacyClassId(bp.classId) !== normalizeLegacyClassId(filters.classId)) {
+        return false;
+      }
+      if (filters.subjectId && !matchSubjectLoosely(bp.subjectId, filters.subjectId)) {
+        return false;
+      }
+      if (filters.chapterIds && filters.chapterIds.length > 0) {
+        const hasAnyChapter = filters.chapterIds.some((cid) => bp.chapterIds.includes(cid));
+        if (!hasAnyChapter) return false;
+      }
+      if (filters.language && filters.language !== 'all' && bp.language !== filters.language) {
+        return false;
+      }
+      if (filters.search?.trim()) {
+        const needle = filters.search.trim().toLowerCase();
+        const hay = `${bp.title} ${bp.examName} ${bp.description || ''} ${(bp.tags || []).join(' ')}`.toLowerCase();
+        if (!hay.includes(needle)) return false;
+      }
+      return true;
+    });
+  },
+
+  upsertBuiltInPaper(
+    input: Omit<BuiltInQuestionPaper, 'id' | 'createdAt' | 'updatedAt'> & { id?: string },
+    actorName = 'অ্যাডমিন'
+  ): BuiltInQuestionPaper {
+    const state = loadState();
+    const now = new Date().toISOString();
+    if (input.id) {
+      const idx = state.builtInPapers.findIndex((p) => p.id === input.id);
+      if (idx >= 0) {
+        const updated: BuiltInQuestionPaper = {
+          ...state.builtInPapers[idx],
+          ...input,
+          id: input.id,
+          updatedAt: now,
+        };
+        state.builtInPapers[idx] = updated;
+        logActivity(state, actorName, `বিল্ট-ইন প্রশ্নপত্র হালনাগাদ: ${updated.title}`, 'paper');
+        saveState(state);
+        return updated;
+      }
+    }
+    const created: BuiltInQuestionPaper = {
+      ...input,
+      id: input.id || uid('builtin'),
+      createdAt: now,
+      updatedAt: now,
+    };
+    state.builtInPapers.unshift(created);
+    logActivity(state, actorName, `নতুন বিল্ট-ইন প্রশ্নপত্র যোগ: ${created.title}`, 'paper');
+    saveState(state);
+    return created;
+  },
+
+  toggleBuiltInPaperPublish(paperId: string, actorName = 'অ্যাডমিন'): void {
+    const state = loadState();
+    const target = state.builtInPapers.find((p) => p.id === paperId);
+    if (target) {
+      target.isPublished = !target.isPublished;
+      target.updatedAt = new Date().toISOString();
+      logActivity(
+        state,
+        actorName,
+        `বিল্ট-ইন প্রশ্নপত্র ${target.isPublished ? 'প্রকাশিত' : 'গোপন'}: ${target.title}`,
+        'paper'
+      );
+      saveState(state);
+    }
+  },
+
+  deleteBuiltInPaper(paperId: string, actorName = 'অ্যাডমিন'): void {
+    const state = loadState();
+    state.builtInPapers = state.builtInPapers.filter((p) => p.id !== paperId);
+    logActivity(state, actorName, `বিল্ট-ইন প্রশ্নপত্র মুছে ফেলা হয়েছে (${paperId})`, 'paper');
+    saveState(state);
+  },
+
+  createPaperFromBuiltIn(
+    builtIn: BuiltInQuestionPaper,
+    overrides?: {
+      userId?: string;
+      schoolName?: string;
+      schoolLogoDataUrl?: string;
+      classLabel?: string;
+      subjectLabel?: string;
+    }
+  ): QuestionPaper {
+    const clonedItems: QuestionPaperItem[] = builtIn.items.map((item, idx) => ({
+      ...structuredClone(item),
+      id: uid('pi'),
+      orderIndex: idx,
+    }));
+
+    return this.saveWorkspacePaper({
+      userId: overrides?.userId || 'guest',
+      domain: 'academic',
+      classId: builtIn.classId,
+      classLabel: overrides?.classLabel,
+      subjectId: builtIn.subjectId,
+      subjectLabel: overrides?.subjectLabel,
+      title: builtIn.title,
+      examName: builtIn.examName,
+      schoolName: overrides?.schoolName?.trim() || 'আদর্শ একাডেমিক স্কুল অ্যান্ড কলেজ',
+      schoolLogoDataUrl: overrides?.schoolLogoDataUrl,
+      durationMinutes: builtIn.durationMinutes,
+      instructions: builtIn.instructions,
+      includeStudentFields: true,
+      includeHeaderFooter: true,
+      includePageNumbers: true,
+      designConfig: builtIn.designConfig ? { ...builtIn.designConfig } : { ...DEFAULT_PAPER_DESIGN },
+      omrConfig: builtIn.omrConfig
+        ? { ...builtIn.omrConfig }
+        : createDefaultOmrConfig(Math.max(10, clonedItems.length)),
+      items: clonedItems,
+    });
   },
 
   buildPaperItemFromQuestion(q: Question, orderIndex: number): QuestionPaperItem {

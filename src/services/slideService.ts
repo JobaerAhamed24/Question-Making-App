@@ -52,7 +52,7 @@ export const SLIDE_TEMPLATES: SlideTemplatePreset[] = [
     textColor: '#F4F7FC',
     mutedColor: '#A3B6D4',
     accentColor: '#56B4E9',
-    fontFamily: 'Hind Siliguri',
+    fontFamily: 'Noto Sans Bengali',
   },
   {
     id: 'forest-chalk',
@@ -63,7 +63,7 @@ export const SLIDE_TEMPLATES: SlideTemplatePreset[] = [
     textColor: '#F2F5F0',
     mutedColor: '#A9C2B8',
     accentColor: '#E6B85C',
-    fontFamily: 'Hind Siliguri',
+    fontFamily: 'Noto Sans Bengali',
   },
   {
     id: 'minimal-studio',
@@ -79,10 +79,11 @@ export const SLIDE_TEMPLATES: SlideTemplatePreset[] = [
 ];
 
 export const SLIDE_FONT_OPTIONS = [
+  { value: 'Noto Sans Bengali', label: 'Noto Sans Bengali (স্পষ্ট সংখ্যা ও বাংলা — ডিফল্ট)' },
   { value: 'Noto Serif Bengali', label: 'Noto Serif Bengali (এডিটোরিয়াল বাংলা)' },
-  { value: 'Hind Siliguri', label: 'Hind Siliguri (মডার্ন বাংলা)' },
-  { value: 'Plus Jakarta Sans', label: 'Plus Jakarta Sans (English Clean)' },
   { value: 'Tiro Bangla', label: 'Tiro Bangla (ক্লাসিক বাংলা)' },
+  { value: 'Plus Jakarta Sans', label: 'Plus Jakarta Sans (English Clean)' },
+  { value: 'Hind Siliguri', label: 'Hind Siliguri (কমপ্যাক্ট বাংলা)' },
 ];
 
 export function createDefaultDeckConfig(): SlideDeckConfig {

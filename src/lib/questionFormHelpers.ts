@@ -125,23 +125,28 @@ export function removeMcqOption(options: QuestionOption[], indexToRemove: number
   return next;
 }
 
-export function createDefaultCqSubParts(): CreativeSubPart[] {
+export function createDefaultCqSubParts(style: 'bn' | 'en' = 'bn'): CreativeSubPart[] {
+  const labels = style === 'en' ? ['a', 'b', 'c', 'd'] : ['ক', 'খ', 'গ', 'ঘ'];
   return [
-    { id: 'sp-a', label: 'ক', prompt: '', marks: 1, answer: '' },
-    { id: 'sp-b', label: 'খ', prompt: '', marks: 2, answer: '' },
-    { id: 'sp-c', label: 'গ', prompt: '', marks: 3, answer: '' },
-    { id: 'sp-d', label: 'ঘ', prompt: '', marks: 4, answer: '' },
+    { id: `sp-${style}-a`, label: labels[0], prompt: '', marks: 1, answer: '' },
+    { id: `sp-${style}-b`, label: labels[1], prompt: '', marks: 2, answer: '' },
+    { id: `sp-${style}-c`, label: labels[2], prompt: '', marks: 3, answer: '' },
+    { id: `sp-${style}-d`, label: labels[3], prompt: '', marks: 4, answer: '' },
   ];
 }
 
-export function appendCqSubPart(subParts: CreativeSubPart[]): CreativeSubPart[] {
+export function appendCqSubPart(
+  subParts: CreativeSubPart[],
+  style: 'bn' | 'en' = 'bn'
+): CreativeSubPart[] {
   if (subParts.length >= 6) return subParts;
   const idx = subParts.length;
+  const labels = style === 'en' ? ['a', 'b', 'c', 'd', 'e', 'f'] : BENGALI_OPTION_LABELS;
   return [
     ...subParts,
     {
-      id: `sp-${Date.now()}-${idx + 1}`,
-      label: BENGALI_OPTION_LABELS[idx] || String(idx + 1),
+      id: `sp-${style}-${Date.now()}-${idx + 1}`,
+      label: labels[idx] || String(idx + 1),
       prompt: '',
       marks: 2,
       answer: '',

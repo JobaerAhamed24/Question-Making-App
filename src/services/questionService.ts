@@ -30,7 +30,7 @@ export interface PaginatedQuestionsResponse {
 export const questionService = {
   async listPaginatedQuestions(filters: QuestionQueryFilters = {}): Promise<PaginatedQuestionsResponse> {
     const page = Math.max(1, filters.page ?? 1);
-    const pageSize = Math.min(100, Math.max(1, filters.pageSize ?? 20));
+    const pageSize = Math.min(10000, Math.max(1, filters.pageSize ?? 20));
     if (!isSupabaseConfigured) {
       const state = mockDb.getState();
       const user = mockDb.getCurrentUser();
@@ -73,7 +73,7 @@ export const questionService = {
       .select('*, question_options(*), question_answers(*), question_subparts(*), question_stimuli(*)', { count: 'exact' });
     if (filters.sort === 'marks_asc') query = query.order('marks', { ascending: true });
     else if (filters.sort === 'marks_desc') query = query.order('marks', { ascending: false });
-    else query = query.order('created_at', { ascending: false });
+    else query = query.order('serial_number', { ascending: false, nullsFirst: false }).order('created_at', { ascending: false });
     if (filters.classId && filters.classId !== 'all') query = query.eq('class_id', filters.classId);
     if (filters.groupId && filters.groupId !== 'all') query = query.eq('group_id', filters.groupId);
     if (filters.subjectId && filters.subjectId !== 'all') query = query.eq('subject_id', filters.subjectId);

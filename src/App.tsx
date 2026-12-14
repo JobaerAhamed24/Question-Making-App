@@ -31,6 +31,7 @@ import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { ThemeProvider } from './contexts/ThemeContext';
 import { ToastProvider } from './contexts/ToastContext';
 import { AcademicBuilderPage } from './pages/academic/AcademicBuilderPage';
+import { QuestionCreateHubPage } from './pages/academic/QuestionCreateHubPage';
 import { AdmissionBuilderPage } from './pages/admission/AdmissionBuilderPage';
 import {
   AuthCallbackPage,
@@ -40,6 +41,7 @@ import {
   ResetPasswordPage,
 } from './pages/auth/AuthPages';
 import { AdminAcademicPage } from './pages/admin/AdminAcademicPage';
+import { AdminBuiltInPapersPage } from './pages/admin/AdminBuiltInPapersPage';
 import { AdminOverviewPage } from './pages/admin/AdminOverviewPage';
 import {
   AdminAdmissionManagePage,
@@ -63,7 +65,7 @@ import {
   MyClassesPage,
   ProfileSettingsPage,
 } from './pages/dashboard/DashboardOverviewPage';
-import { MyPapersPage, PaperBuilderPage, PaperPreviewPage } from './pages/dashboard/PapersPages';
+import { MyPapersPage, PaperBuilderPage } from './pages/dashboard/PapersPages';
 import { QuestionBankPage, QuestionDetailPage } from './pages/dashboard/QuestionBankPage';
 import {
   NewManualPaymentPage,
@@ -74,6 +76,7 @@ import { QuestionPaperEditorPage } from './pages/editor/QuestionPaperEditorPage'
 import {
   CreateLiveExamPage,
   ExamResultPage,
+  LiveExamCategoryPage,
   LiveExamsHubPage,
   TakeLiveExamPage,
 } from './pages/exams/LiveExamPages';
@@ -144,23 +147,22 @@ function QuestionDetailRoute() {
 
 const studentNavItems: SidebarNavItem[] = [
   { to: '/dashboard', label: 'ড্যাশবোর্ড', icon: <LayoutDashboard className="h-4 w-4" />, end: true, group: 'সার্বিক চিত্র' },
-  { to: '/academic', label: 'একাডেমিক বিল্ডার (১–১২)', icon: <FilePlus2 className="h-4 w-4" />, group: 'সার্বিক চিত্র' },
-  { to: '/admission', label: 'ভর্তি পরীক্ষা বিল্ডার', icon: <GraduationCap className="h-4 w-4" />, group: 'সার্বিক চিত্র' },
-  { to: '/dashboard/slides', label: 'অটো স্লাইড মেকার', icon: <Presentation className="h-4 w-4" />, group: 'সার্বিক চিত্র' },
-  { to: '/dashboard/exams', label: 'লাইভ পরীক্ষা', icon: <Radio className="h-4 w-4" />, group: 'সার্বিক চিত্র' },
-  { to: '/dashboard/leaderboard', label: 'লিডারবোর্ড', icon: <Trophy className="h-4 w-4" />, group: 'সার্বিক চিত্র' },
-  { to: '/learning', label: 'ফ্রি লার্নিং হাব', icon: <Library className="h-4 w-4" />, group: 'অধ্যয়ন' },
-  { to: '/kids-game', label: 'কিডস ম্যাথ গেম', icon: <Gamepad2 className="h-4 w-4" />, group: 'অধ্যয়ন' },
-  { to: '/dashboard/classes', label: 'আমার শ্রেণিসমূহ', icon: <GraduationCap className="h-4 w-4" />, group: 'অধ্যয়ন' },
-  { to: '/dashboard/curriculum', label: 'পাঠ্যক্রম (১–১২)', icon: <Layers className="h-4 w-4" />, group: 'অধ্যয়ন' },
-  { to: '/dashboard/questions', label: 'প্রশ্নব্যাংক', icon: <BookOpen className="h-4 w-4" />, group: 'অধ্যয়ন' },
+  { to: '/question-create', label: 'প্রশ্ন তৈরি', icon: <FilePlus2 className="h-4 w-4" />, group: 'সার্বিক চিত্র' },
+  { to: '/slides', label: 'অটো স্লাইড মেকার', icon: <Presentation className="h-4 w-4" />, group: 'সার্বিক চিত্র' },
+  { to: '/exams', label: 'লাইভ পরীক্ষা', icon: <Radio className="h-4 w-4" />, group: 'সার্বিক চিত্র' },
+  { to: '/leaderboard', label: 'লিডারবোর্ড', icon: <Trophy className="h-4 w-4" />, group: 'সার্বিক চিত্র' },
+  { to: '/learning', label: 'ফ্রি লার্নিং হাব', icon: <Library className="h-4 w-4" />, group: 'অধ্যয়ন' },
+  { to: '/kids-game', label: 'কিডস ম্যাথ গেম', icon: <Gamepad2 className="h-4 w-4" />, group: 'অধ্যয়ন' },
+  { to: '/dashboard/classes', label: 'আমার শ্রেণিসমূহ', icon: <GraduationCap className="h-4 w-4" />, group: 'অধ্যয়ন' },
+  { to: '/curriculum', label: 'পাঠ্যক্রম', icon: <Layers className="h-4 w-4" />, group: 'অধ্যয়ন' },
+  { to: '/dashboard/questions', label: 'প্রশ্নব্যাংক', icon: <BookOpen className="h-4 w-4" />, group: 'অধ্যয়ন' },
   { to: '/dashboard/favorites', label: 'পছন্দসই প্রশ্ন', icon: <Heart className="h-4 w-4" />, group: 'ব্যবস্থাপনা' },
   { to: '/dashboard/saved', label: 'সংরক্ষিত প্রশ্ন', icon: <Bookmark className="h-4 w-4" />, group: 'ব্যবস্থাপনা' },
   { to: '/dashboard/papers', label: 'আমার তৈরি প্রশ্ন', icon: <FileText className="h-4 w-4" />, end: true, group: 'ব্যবস্থাপনা' },
   { to: '/dashboard/downloads', label: 'ডাউনলোডসমূহ', icon: <Download className="h-4 w-4" />, group: 'ব্যবস্থাপনা' },
   { to: '/dashboard/subscription', label: 'আমার সাবস্ক্রিপশন', icon: <ShieldCheck className="h-4 w-4" />, group: 'সাবস্ক্রিপশন সংক্রান্ত' },
   { to: '/dashboard/payments', label: 'পেমেন্ট ইতিহাস', icon: <Receipt className="h-4 w-4" />, group: 'সাবস্ক্রিপশন সংক্রান্ত' },
-  { to: '/dashboard/profile', label: 'প্রোফাইল ও গোপনীয়তা', icon: <User className="h-4 w-4" />, group: 'সাবস্ক্রিপশন সংক্রান্ত' },
+  { to: '/dashboard/profile', label: 'প্রোফাইল ও গোপনীয়তা', icon: <User className="h-4 w-4" />, group: 'সাবস্ক্রিপশন সংক্রান্ত' },
 ];
 
 const adminNavItems: SidebarNavItem[] = [
@@ -169,6 +171,7 @@ const adminNavItems: SidebarNavItem[] = [
   { to: '/admin/admission', label: 'ভর্তি ও AI প্রশ্ন অনুমোদন', icon: <GraduationCap className="h-4 w-4" />, group: 'ক্যাটালগ' },
   { to: '/admin/questions', label: 'সকল প্রশ্ন', icon: <BookOpen className="h-4 w-4" />, end: true, group: 'ক্যাটালগ' },
   { to: '/admin/questions/new', label: 'নতুন প্রশ্ন যুক্ত করুন', icon: <FilePlus2 className="h-4 w-4" />, group: 'ক্যাটালগ' },
+  { to: '/admin/built-in-papers', label: 'বিল্ট-ইন প্রশ্নপত্র', icon: <FileText className="h-4 w-4" />, group: 'ক্যাটালগ' },
   { to: '/admin/learning', label: 'লার্নিং হাব ও মন্তব্য', icon: <Library className="h-4 w-4" />, group: 'কনটেন্ট ও গেম' },
   { to: '/admin/kids-games', label: 'কিডস গেম ব্যবস্থাপনা', icon: <Gamepad2 className="h-4 w-4" />, group: 'কনটেন্ট ও গেম' },
   { to: '/exams/new', label: 'লাইভ পরীক্ষা তৈরি', icon: <Radio className="h-4 w-4" />, group: 'প্ল্যাটফর্ম টুলস' },
@@ -203,9 +206,34 @@ export default function App() {
           <AuthProvider>
             <BrowserRouter>
               <Routes>
-                {/* Public Marketing, Builders, Learning Hub, Kids Game & Auth Routes */}
+                {/* Public Marketing & Auth Routes */}
                 <Route element={<PublicLayout />}>
                   <Route path="/" element={<HomePage />} />
+                  <Route path="/about" element={<AboutPage />} />
+                  <Route path="/pricing" element={<PricingPage />} />
+                  <Route path="/how-it-works" element={<HowItWorksPage />} />
+                  <Route path="/payment-instructions" element={<PaymentInstructionsPage />} />
+                  <Route path="/faq" element={<FaqPage />} />
+                  <Route path="/contact" element={<ContactPage />} />
+                  <Route path="/login" element={<LoginPage />} />
+                  <Route path="/register" element={<RegisterPage />} />
+                  <Route path="/auth/callback" element={<AuthCallbackPage />} />
+                  <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+                  <Route path="/reset-password" element={<ResetPasswordPage />} />
+                </Route>
+
+                {/* Persistent Left Sidebar Portal (শিক্ষার্থী পোর্টাল) across all Builders, Forms, Exams, Slides, Learning & Tools */}
+                <Route
+                  element={
+                    <DashboardLayout
+                      portalLabel="শিক্ষার্থী পোর্টাল"
+                      navItems={studentNavItems}
+                      homePath="/dashboard"
+                      variant="student"
+                    />
+                  }
+                >
+                  <Route path="/question-create" element={<QuestionCreateHubPage />} />
                   <Route path="/academic" element={<AcademicBuilderPage />} />
                   <Route path="/admission" element={<AdmissionBuilderPage />} />
                   <Route path="/admission/:category" element={<AdmissionBuilderPage />} />
@@ -225,28 +253,18 @@ export default function App() {
                   <Route path="/kids-game" element={<KidsGameHomePage />} />
                   <Route path="/kids-game/:category" element={<KidsGameCategoryPage />} />
 
-                  {/* Preserved Platform Tools */}
+                  {/* Interactive Platform Tools */}
                   <Route path="/slides" element={<SlideMakerPage />} />
-                  <Route path="/exams" element={<LiveExamsHubPage />} />
+                  <Route path="/exams" element={<LiveExamCategoryPage />} />
                   <Route path="/exams/new" element={<CreateLiveExamPage />} />
+                  <Route path="/exams/:category" element={<LiveExamsHubPage />} />
                   <Route path="/exams/:examId/take" element={<TakeLiveExamPage />} />
                   <Route path="/exams/:examId/result/:attemptId" element={<ExamResultPage />} />
                   <Route path="/leaderboard" element={<LeaderboardPage />} />
                   <Route path="/students/:userId" element={<PublicStudentProfilePage />} />
 
-                  <Route path="/curriculum" element={<CurriculumExplorerPage />} />
-                  <Route path="/subjects" element={<CurriculumExplorerPage />} />
-                  <Route path="/about" element={<AboutPage />} />
-                  <Route path="/pricing" element={<PricingPage />} />
-                  <Route path="/how-it-works" element={<HowItWorksPage />} />
-                  <Route path="/payment-instructions" element={<PaymentInstructionsPage />} />
-                  <Route path="/faq" element={<FaqPage />} />
-                  <Route path="/contact" element={<ContactPage />} />
-                  <Route path="/login" element={<LoginPage />} />
-                  <Route path="/register" element={<RegisterPage />} />
-                  <Route path="/auth/callback" element={<AuthCallbackPage />} />
-                  <Route path="/forgot-password" element={<ForgotPasswordPage />} />
-                  <Route path="/reset-password" element={<ResetPasswordPage />} />
+                  <Route path="/curriculum" element={<CurriculumExplorerPage inDashboard />} />
+                  <Route path="/subjects" element={<CurriculumExplorerPage inDashboard />} />
                 </Route>
 
                 {/* Student / User Dashboard */}
@@ -265,8 +283,9 @@ export default function App() {
                 >
                   <Route index element={<DashboardOverviewPage />} />
                   <Route path="slides" element={<SlideMakerPage />} />
-                  <Route path="exams" element={<LiveExamsHubPage />} />
+                  <Route path="exams" element={<LiveExamCategoryPage />} />
                   <Route path="exams/new" element={<CreateLiveExamPage />} />
+                  <Route path="exams/:category" element={<LiveExamsHubPage />} />
                   <Route path="leaderboard" element={<LeaderboardPage />} />
                   <Route path="classes" element={<MyClassesPage />} />
                   <Route path="curriculum" element={<CurriculumExplorerPage inDashboard />} />
@@ -277,7 +296,7 @@ export default function App() {
                   <Route path="papers" element={<MyPapersPage />} />
                   <Route path="papers/new" element={<PaperBuilderPage />} />
                   <Route path="papers/:paperId" element={<PaperBuilderPage />} />
-                  <Route path="papers/:paperId/preview" element={<PaperPreviewPage />} />
+                  <Route path="papers/:paperId/preview" element={<QuestionPaperEditorPage />} />
                   <Route path="papers/:paperId/editor" element={<QuestionPaperEditorPage />} />
                   <Route path="subscription" element={<SubscriptionPage />} />
                   <Route path="payments" element={<PaymentHistoryPage />} />
@@ -307,6 +326,7 @@ export default function App() {
                   <Route path="questions" element={<AdminQuestionsListPage />} />
                   <Route path="questions/new" element={<AdminQuestionFormPage />} />
                   <Route path="questions/:questionId/edit" element={<AdminQuestionFormPage />} />
+                  <Route path="built-in-papers" element={<AdminBuiltInPapersPage />} />
                   <Route path="plans" element={<AdminPlansPage />} />
                   <Route path="subscribers" element={<AdminSubscribersPage />} />
                   <Route path="payments" element={<AdminPaymentsPage />} />

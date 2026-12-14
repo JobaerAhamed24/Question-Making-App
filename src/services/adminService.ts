@@ -15,10 +15,16 @@ import type {
   Topic,
   UserRole,
 } from '../types/domain';
-import { findDuplicateSubject, inferEducationLevel } from '../data/curriculumData';
+import {
+  findDuplicateSubject,
+  inferEducationLevel,
+  NCTB_CLASSES,
+  NCTB_SUBJECTS,
+} from '../data/curriculumData';
+import { EXTENDED_NCTB_CHAPTERS, EXTENDED_NCTB_TOPICS } from '../data/platformSeedData';
 import type { AppDatabaseState } from '../data/seedData';
 import { isSupabaseConfigured, supabase } from '../lib/supabaseClient';
-import { mockDb } from '../lib/mockDb';
+import { getNextQuestionSerial, mockDb } from '../lib/mockDb';
 import { calculateNewSubscriptionWindow } from '../lib/rules';
 import {
   mapChapter,
@@ -41,6 +47,110 @@ import {
 
 const id = (prefix: string) => `${prefix}-${crypto.randomUUID()}`;
 
+async function ensureSupabaseAcademicRefs(
+  items: Array<{ classId: string; subjectId: string; chapterId: string; topicId?: string | null }>
+): Promise<void> {
+  const classIds = Array.from(new Set(items.map((i) => i.classId).filter(Boolean)));
+  const subjectIds = Array.from(new Set(items.map((i) => i.subjectId).filter(Boolean)));
+  const chapterMetaById = new Map<string, { subjectId: string }>();
+  items.forEach((i) => {
+    if (i.chapterId && !chapterMetaById.has(i.chapterId)) {
+      chapterMetaById.set(i.chapterId, { subjectId: i.subjectId });
+    }
+  });
+  const chapterIds = Array.from(chapterMetaById.keys());
+  const topicMetaById = new Map<string, { chapterId: string }>();
+  items.forEach((i) => {
+    if (i.topicId && !topicMetaById.has(i.topicId)) {
+      topicMetaById.set(i.topicId, { chapterId: i.chapterId });
+    }
+  });
+  const topicIds = Array.from(topicMetaById.keys());
+
+  const [existingClasses, existingSubjects, existingChapters, existingTopics] = await Promise.all([
+    classIds.length ? supabase.from('classes').select('id').in('id', classIds) : Promise.resolve({ data: [] }),
+    subjectIds.length ? supabase.from('subjects').select('id').in('id', subjectIds) : Promise.resolve({ data: [] }),
+    chapterIds.length ? supabase.from('chapters').select('id').in('id', chapterIds) : Promise.resolve({ data: [] }),
+    topicIds.length ? supabase.from('topics').select('id').in('id', topicIds) : Promise.resolve({ data: [] }),
+  ]);
+
+  const foundClassIds = new Set((existingClasses.data ?? []).map((r) => String(r.id)));
+  const missingClasses = classIds
+    .filter((cid) => !foundClassIds.has(cid))
+    .map((cid) => {
+      const seed = NCTB_CLASSES.find((c) => c.id === cid);
+      return {
+        id: cid,
+        name: seed?.name || cid,
+        name_bn: seed?.nameBn || cid,
+        slug: seed?.slug || cid,
+        level_order: seed?.levelOrder || 8,
+        has_groups: Boolean(seed?.hasGroups),
+        is_active: true,
+      };
+    });
+  if (missingClasses.length > 0) {
+    await supabase.from('classes').upsert(missingClasses, { onConflict: 'id' });
+  }
+
+  const foundSubjectIds = new Set((existingSubjects.data ?? []).map((r) => String(r.id)));
+  const missingSubjects = subjectIds
+    .filter((sid) => !foundSubjectIds.has(sid))
+    .map((sid) => {
+      const seed = NCTB_SUBJECTS.find((s) => s.id === sid);
+      const fallbackClassId = items.find((i) => i.subjectId === sid)?.classId || 'cls-8';
+      return {
+        id: sid,
+        class_id: seed?.classId || fallbackClassId,
+        group_id: null,
+        name: seed?.name || sid,
+        name_bn: seed?.nameBn || sid,
+        code: seed?.code || sid.toUpperCase(),
+        is_active: true,
+      };
+    });
+  if (missingSubjects.length > 0) {
+    await supabase.from('subjects').upsert(missingSubjects, { onConflict: 'id' });
+  }
+
+  const foundChapterIds = new Set((existingChapters.data ?? []).map((r) => String(r.id)));
+  const missingChapters = chapterIds
+    .filter((chid) => !foundChapterIds.has(chid))
+    .map((chid, idx) => {
+      const seed = EXTENDED_NCTB_CHAPTERS.find((c) => c.id === chid);
+      const targetSubjectId = chapterMetaById.get(chid)?.subjectId || seed?.subjectId || subjectIds[0];
+      return {
+        id: chid,
+        subject_id: targetSubjectId,
+        chapter_number: seed?.chapterNumber || idx + 1,
+        name: seed?.name || chid,
+        name_bn: seed?.nameBn || chid,
+        is_active: true,
+      };
+    });
+  if (missingChapters.length > 0) {
+    await supabase.from('chapters').upsert(missingChapters, { onConflict: 'id' });
+  }
+
+  const foundTopicIds = new Set((existingTopics.data ?? []).map((r) => String(r.id)));
+  const missingTopics = topicIds
+    .filter((tid) => !foundTopicIds.has(tid))
+    .map((tid) => {
+      const seed = EXTENDED_NCTB_TOPICS.find((t) => t.id === tid);
+      const targetChapterId = topicMetaById.get(tid)?.chapterId || seed?.chapterId || chapterIds[0];
+      return {
+        id: tid,
+        chapter_id: targetChapterId,
+        name: seed?.name || tid,
+        name_bn: seed?.nameBn || tid,
+        is_active: true,
+      };
+    });
+  if (missingTopics.length > 0) {
+    await supabase.from('topics').upsert(missingTopics, { onConflict: 'id' });
+  }
+}
+
 async function saveQuestion(input: Omit<Question, 'id' | 'createdAt' | 'updatedAt'> & { id?: string }): Promise<Question> {
   if (!isSupabaseConfigured) {
     const state = mockDb.getState();
@@ -49,9 +159,14 @@ async function saveQuestion(input: Omit<Question, 'id' | 'createdAt' | 'updatedA
     const questionId = input.id || mockDb.uid('q');
     const idx = state.questions.findIndex((q) => q.id === questionId);
     const createdAt = idx !== -1 ? state.questions[idx].createdAt : now;
+    const serialNumber =
+      idx !== -1
+        ? state.questions[idx].serialNumber ?? input.serialNumber ?? getNextQuestionSerial(state.questions)
+        : input.serialNumber ?? getNextQuestionSerial(state.questions);
     const saved: Question = {
       ...structuredClone(input),
       id: questionId,
+      serialNumber,
       createdAt,
       updatedAt: now,
     };
@@ -61,12 +176,42 @@ async function saveQuestion(input: Omit<Question, 'id' | 'createdAt' | 'updatedA
     mockDb.logActivity(admin, idx !== -1 ? 'question.update' : 'question.create', 'question', saved.id, saved.prompt.slice(0, 60));
     return structuredClone(saved);
   }
+  await ensureSupabaseAcademicRefs([input]);
   const { data: type, error: typeError } = await supabase.from('question_types').select('id').eq('code', input.questionTypeCode).single();
   if (typeError) throw typeError;
   const questionId = input.id || id('q');
   const now = new Date().toISOString();
+  let serialNumber =
+    typeof input.serialNumber === 'number' && Number.isFinite(input.serialNumber) && input.serialNumber > 0
+      ? input.serialNumber
+      : undefined;
+  if (!serialNumber) {
+    const { data: existingRow } = await supabase
+      .from('questions')
+      .select('serial_number')
+      .eq('id', questionId)
+      .maybeSingle();
+    if (existingRow?.serial_number) {
+      serialNumber = Number(existingRow.serial_number);
+    } else {
+      const { data: maxRow } = await supabase
+        .from('questions')
+        .select('serial_number')
+        .not('serial_number', 'is', null)
+        .order('serial_number', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      serialNumber = (Number(maxRow?.serial_number) || 0) + 1;
+    }
+  }
   const { data: saved, error } = await supabase.from('questions').upsert({
     id: questionId,
+    serial_number: serialNumber,
+    domain: input.domain || 'academic',
+    education_board: input.board || null,
+    exam_year: input.boardYear || null,
+    approval_status: input.approvalStatus || 'approved',
+    is_ai_generated: Boolean(input.isAiGenerated),
     class_id: input.classId,
     group_id: input.groupId || null,
     subject_id: input.subjectId,
@@ -146,7 +291,7 @@ export const adminService = {
       supabase.from('chapters').select('*'),
       supabase.from('topics').select('*'),
       supabase.from('question_types').select('*'),
-      supabase.from('questions').select('*, question_options(*), question_answers(*), question_subparts(*), question_stimuli(*)').order('created_at', { ascending: false }).limit(500),
+      supabase.from('questions').select('*, question_options(*), question_answers(*), question_subparts(*), question_stimuli(*)').order('serial_number', { ascending: false, nullsFirst: false }).order('created_at', { ascending: false }).limit(10000),
       supabase.from('plans').select('*, plan_classes(class_id), plan_features(feature_text,sort_order)').order('display_order'),
       supabase.from('payment_methods').select('*'),
       supabase.from('payments').select('*, payment_receipts(file_name,storage_path,mime_type)').order('created_at', { ascending: false }),
@@ -334,9 +479,175 @@ export const adminService = {
     if (error) throw error;
     return { ok: true };
   },
-  async bulkImportQuestions(items: Array<Omit<Question, 'id' | 'createdAt' | 'updatedAt'>>): Promise<{ importedCount: number }> {
+  async bulkImportQuestions(
+    items: Array<Omit<Question, 'id' | 'createdAt' | 'updatedAt'> & { id?: string }>
+  ): Promise<{ importedCount: number }> {
+    if (!isSupabaseConfigured) {
+      const state = mockDb.getState();
+      const admin = mockDb.getCurrentUser();
+      const now = new Date().toISOString();
+      const existingIds = new Set(state.questions.map((q) => q.id));
+      let nextSerial = getNextQuestionSerial(state.questions);
+      const created: Question[] = [];
+
+      for (const item of items) {
+        const questionId = item.id && !existingIds.has(item.id) ? item.id : mockDb.uid('q');
+        existingIds.add(questionId);
+        const serialNumber =
+          typeof item.serialNumber === 'number' && Number.isFinite(item.serialNumber)
+            ? item.serialNumber
+            : nextSerial++;
+        if (serialNumber >= nextSerial) nextSerial = serialNumber + 1;
+        created.push({
+          ...structuredClone(item),
+          id: questionId,
+          serialNumber,
+          createdAt: now,
+          updatedAt: now,
+        });
+      }
+
+      if (created.length > 0) {
+        // Prepend newest batch (highest serial first) while saving only ONCE for high speed
+        state.questions.unshift(...[...created].reverse());
+        const firstSerial = created[0].serialNumber ?? 1;
+        const lastSerial = created[created.length - 1].serialNumber ?? firstSerial;
+        mockDb.logActivity(
+          admin,
+          'question.bulk_import',
+          'question',
+          created[0].id,
+          `${created.length}টি প্রশ্ন (#${firstSerial}–#${lastSerial}) একসাথে যুক্ত`
+        );
+        mockDb.save();
+      }
+      return { importedCount: created.length };
+    }
+
+    if (items.length === 0) return { importedCount: 0 };
+
+    await ensureSupabaseAcademicRefs(items);
+
+    const [{ data: typeRows, error: typeErr }, { data: maxSerialRow }] = await Promise.all([
+      supabase.from('question_types').select('id, code'),
+      supabase
+        .from('questions')
+        .select('serial_number')
+        .not('serial_number', 'is', null)
+        .order('serial_number', { ascending: false })
+        .limit(1)
+        .maybeSingle(),
+    ]);
+    if (typeErr) throw typeErr;
+
+    const typeIdByCode = new Map((typeRows ?? []).map((t) => [String(t.code), String(t.id)]));
+    const fallbackTypeId = typeIdByCode.get('short') || (typeRows?.[0]?.id ? String(typeRows[0].id) : 'qt-short');
+
+    let nextSerial = (Number(maxSerialRow?.serial_number) || 0) + 1;
+    const now = new Date().toISOString();
+    const CHUNK_SIZE = 100;
     let importedCount = 0;
-    for (const item of items) { await saveQuestion(item); importedCount += 1; }
+
+    for (let offset = 0; offset < items.length; offset += CHUNK_SIZE) {
+      const slice = items.slice(offset, offset + CHUNK_SIZE);
+      const questionRows: Array<Record<string, unknown>> = [];
+      const optionRows: Array<Record<string, unknown>> = [];
+      const subpartRows: Array<Record<string, unknown>> = [];
+      const stimulusRows: Array<Record<string, unknown>> = [];
+      const answerRows: Array<Record<string, unknown>> = [];
+
+      for (const item of slice) {
+        const questionId = item.id || id('q');
+        const serialNumber =
+          typeof item.serialNumber === 'number' && Number.isFinite(item.serialNumber) && item.serialNumber >= nextSerial
+            ? item.serialNumber
+            : nextSerial++;
+        if (serialNumber >= nextSerial) nextSerial = serialNumber + 1;
+
+        questionRows.push({
+          id: questionId,
+          serial_number: serialNumber,
+          domain: item.domain || 'academic',
+          education_board: item.board || null,
+          exam_year: item.boardYear || null,
+          approval_status: item.approvalStatus || 'approved',
+          is_ai_generated: Boolean(item.isAiGenerated),
+          class_id: item.classId,
+          group_id: item.groupId || null,
+          subject_id: item.subjectId,
+          chapter_id: item.chapterId,
+          topic_id: item.topicId || null,
+          question_type_id: typeIdByCode.get(item.questionTypeCode) || fallbackTypeId,
+          question_type_code: item.questionTypeCode,
+          language: item.language,
+          difficulty: item.difficulty,
+          marks: item.marks,
+          status: item.status,
+          title: item.title || null,
+          question_text: item.prompt,
+          equation_latex: item.equationLatex || null,
+          question_image: item.imageUrl || null,
+          image_caption: item.imageCaption || null,
+          updated_at: now,
+        });
+
+        if (item.options?.length) {
+          item.options.forEach((option, index) => {
+            optionRows.push({
+              id: option.id || id('opt'),
+              question_id: questionId,
+              option_label: option.label,
+              option_text: option.text,
+              is_correct: option.isCorrect,
+              sort_order: index,
+            });
+          });
+        }
+        if (item.subParts?.length) {
+          item.subParts.forEach((part, index) => {
+            subpartRows.push({
+              id: part.id || id('part'),
+              question_id: questionId,
+              subpart_label: part.label,
+              prompt: part.prompt,
+              marks: part.marks,
+              answer: part.answer || '',
+              sort_order: index,
+            });
+          });
+        }
+        if (item.stimulus) {
+          stimulusRows.push({
+            question_id: questionId,
+            stimulus_text: item.stimulus,
+          });
+        }
+        if (item.correctAnswerText || item.explanation) {
+          answerRows.push({
+            question_id: questionId,
+            correct_answer_text: item.correctAnswerText || null,
+            explanation: item.explanation || null,
+          });
+        }
+      }
+
+      const { error: qErr } = await supabase.from('questions').insert(questionRows);
+      if (qErr) throw qErr;
+
+      const childInserts: Array<PromiseLike<{ error: unknown }>> = [];
+      if (optionRows.length) childInserts.push(supabase.from('question_options').insert(optionRows));
+      if (subpartRows.length) childInserts.push(supabase.from('question_subparts').insert(subpartRows));
+      if (stimulusRows.length) childInserts.push(supabase.from('question_stimuli').insert(stimulusRows));
+      if (answerRows.length) childInserts.push(supabase.from('question_answers').insert(answerRows));
+
+      const childResults = await Promise.all(childInserts);
+      for (const res of childResults) {
+        if (res.error) throw res.error;
+      }
+
+      importedCount += slice.length;
+    }
+
     return { importedCount };
   },
   async savePlan(input: Omit<Plan, 'id'> & { id?: string }): Promise<Plan> {

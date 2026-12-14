@@ -7,6 +7,7 @@ import {
   Check,
   Eye,
   Filter,
+  Globe,
   GripVertical,
   Plus,
   RotateCcw,
@@ -48,11 +49,13 @@ import type {
 
 export interface WorkspaceExamMeta {
   domain: QuestionDomain;
+  language?: 'bn' | 'en';
   title: string;
   examName: string;
   schoolName: string;
   schoolLogoDataUrl?: string;
   durationMinutes: number;
+  targetQuestionCount?: number;
   instructions: string;
   classId: string;
   classLabel: string;
@@ -98,7 +101,7 @@ export function QuestionSelectionWorkspace({
   initialFilters,
   onBackToSetup,
 }: QuestionSelectionWorkspaceProps) {
-  const { user } = useAuth();
+  const { user, revision } = useAuth();
   const { pushToast } = useToast();
   const navigate = useNavigate();
 
@@ -107,7 +110,7 @@ export function QuestionSelectionWorkspace({
   const [loadError, setLoadError] = useState<string | null>(null);
   const [selectedItems, setSelectedItems] = useState<QuestionPaperItem[]>([]);
   const [previewQuestion, setPreviewQuestion] = useState<Question | null>(null);
-  const [randomCount, setRandomCount] = useState(5);
+  const [randomCount, setRandomCount] = useState(meta.targetQuestionCount ?? 20);
   const [dragIdx, setDragIdx] = useState<number | null>(null);
   const [presetName, setPresetName] = useState('');
   const [savedPresets, setSavedPresets] = useState<SavedFilterPreset[]>([]);
@@ -119,6 +122,12 @@ export function QuestionSelectionWorkspace({
   useEffect(() => {
     setFilters(initialFilters);
   }, [initialFilters]);
+
+  useEffect(() => {
+    if (meta.targetQuestionCount && meta.targetQuestionCount > 0) {
+      setRandomCount(meta.targetQuestionCount);
+    }
+  }, [meta.targetQuestionCount]);
 
   useEffect(() => {
     setSavedPresets(platformService.listSavedFilters(userIdKey, meta.domain));
@@ -133,7 +142,6 @@ export function QuestionSelectionWorkspace({
     return () => window.clearTimeout(timer);
   }, [filters]);
 
-  const academicCat = questionBankService.getAcademicCatalogue();
   const admissionCat = platformService.getAdmissionCatalogue();
 
   const availableQuestions = useMemo(() => {
@@ -143,7 +151,8 @@ export function QuestionSelectionWorkspace({
       setLoadError(err instanceof Error ? err.message : 'প্রশ্ন লোড করতে সমস্যা হয়েছে।');
       return [];
     }
-  }, [user, filters]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user, filters, revision]);
 
   const selectedQuestionIds = useMemo(
     () => new Set(selectedItems.map((i) => i.sourceQuestionId)),
@@ -153,24 +162,6 @@ export function QuestionSelectionWorkspace({
   const totalSelectedMarks = useMemo(
     () => selectedItems.reduce((sum, i) => sum + (Number(i.customMarks) || 0), 0),
     [selectedItems]
-  );
-
-  // Academic helper options for filter refinement
-  const academicSubjects = useMemo(
-    () => academicCat.subjects.filter((s) => !filters.classId || s.classId === filters.classId),
-    [academicCat.subjects, filters.classId]
-  );
-  const selectedSubjectObj = useMemo(
-    () => academicCat.subjects.find((s) => s.id === filters.subjectId),
-    [academicCat.subjects, filters.subjectId]
-  );
-  const academicChapters = useMemo(
-    () => (selectedSubjectObj ? platformService.getMergedChaptersForSubject(selectedSubjectObj) : []),
-    [selectedSubjectObj]
-  );
-  const academicTopics = useMemo(
-    () => platformService.getMergedTopicsForChapters(filters.chapterIds),
-    [filters.chapterIds]
   );
 
   // Admission helper options
@@ -224,16 +215,11 @@ export function QuestionSelectionWorkspace({
       });
       return next;
     });
-    pushToast({
-      title: `${toBanglaDigits(toAdd.length)}টি প্রশ্ন যুক্ত হয়েছে`,
-      variant: 'success',
-    });
   };
 
   const handleRandomPick = () => {
     const pool = availableQuestions.filter((q) => !selectedQuestionIds.has(q.id));
     if (pool.length === 0) {
-      pushToast({ title: 'যোগ করার মতো অবশিষ্ট প্রশ্ন নেই', variant: 'info' });
       return;
     }
     const shuffled = [...pool].sort(() => Math.random() - 0.5).slice(0, Math.max(1, randomCount));
@@ -241,10 +227,6 @@ export function QuestionSelectionWorkspace({
       const next = [...prev];
       shuffled.forEach((q) => next.push(platformService.buildPaperItemFromQuestion(q, next.length)));
       return next;
-    });
-    pushToast({
-      title: `র‍্যান্ডমভাবে ${toBanglaDigits(shuffled.length)}টি প্রশ্ন নির্বাচন করা হয়েছে`,
-      variant: 'success',
     });
   };
 
@@ -272,6 +254,7 @@ export function QuestionSelectionWorkspace({
   const handleClearAllFilters = () => {
     setFilters({
       domain: meta.domain,
+      language: meta.language ?? 'all',
       sources: [],
       classId: meta.domain === 'academic' ? meta.classId : undefined,
       subjectId: meta.domain === 'academic' ? meta.subjectId : undefined,
@@ -302,7 +285,6 @@ export function QuestionSelectionWorkspace({
     const created = platformService.saveFilterPreset(userIdKey, presetName, filters);
     setSavedPresets((prev) => [created, ...prev]);
     setPresetName('');
-    pushToast({ title: 'ফিল্টার প্রিসেট সংরক্ষিত হয়েছে', variant: 'success' });
   };
 
   const persistPaper = (openEditor: boolean) => {
@@ -339,20 +321,20 @@ export function QuestionSelectionWorkspace({
     });
     setSavedPaperId(saved.id);
     if (openEditor) {
-      pushToast({ title: 'প্রশ্নপত্র এডিটর খোলা হচ্ছে', variant: 'success' });
       navigate(`/paper-editor/${saved.id}`);
-    } else {
-      pushToast({
-        title: 'প্রশ্নপত্র খসড়া সংরক্ষিত হয়েছে',
-        description: `${toBanglaDigits(selectedItems.length)}টি প্রশ্ন (${toBanglaDigits(totalSelectedMarks)} নম্বর) সংরক্ষিত।`,
-        variant: 'success',
-      });
     }
   };
 
   // Active filter chips for quick removal
   const activeChips = useMemo(() => {
     const chips: Array<{ key: string; label: string; onRemove: () => void }> = [];
+    if (filters.language && filters.language !== 'all') {
+      chips.push({
+        key: `lang-${filters.language}`,
+        label: filters.language === 'en' ? 'ভার্সন: English Version' : 'ভার্সন: বাংলা ভার্সন',
+        onRemove: () => setFilters((f) => ({ ...f, language: 'all' })),
+      });
+    }
     filters.sources.forEach((src) => {
       const label =
         [...SOURCE_OPTIONS_ACADEMIC, ...SOURCE_OPTIONS_ADMISSION].find((s) => s.code === src)?.label || src;
@@ -434,6 +416,18 @@ export function QuestionSelectionWorkspace({
       <Card className="p-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2 text-xs text-[#D4A853] font-medium">
+            {filters.language && filters.language !== 'all' && (
+              <span
+                className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-bold ${
+                  filters.language === 'en'
+                    ? 'border-sky-400/40 bg-sky-950/60 text-sky-200'
+                    : 'border-[#F57C1F]/45 bg-[#F57C1F]/15 text-[#FDBA74]'
+                }`}
+              >
+                <Globe className="h-3 w-3" />
+                {filters.language === 'en' ? 'English Version' : 'বাংলা ভার্সন'}
+              </span>
+            )}
             <span>{meta.domain === 'admission' ? getAdmissionCategoryLabelBn(meta.admissionCategory) : meta.classLabel}</span>
             <span>•</span>
             <span>{meta.subjectLabel}</span>
@@ -441,7 +435,7 @@ export function QuestionSelectionWorkspace({
             <span className="tabular-nums">সময়: {toBanglaDigits(meta.durationMinutes)} মিনিট</span>
           </div>
           <h2 className="mt-0.5 font-display text-xl font-bold text-[#F5EFE2] truncate">
-            {meta.title} — {meta.examName}
+            {meta.title === meta.examName ? meta.title : `${meta.title} — ${meta.examName}`}
           </h2>
         </div>
 
@@ -505,15 +499,15 @@ export function QuestionSelectionWorkspace({
           }`}
         >
           <Card className="p-4 space-y-5">
-            <div className="flex items-center justify-between border-b border-[#D4A853]/20 pb-3">
-              <div className="flex items-center gap-2 text-sm font-bold text-[#EAC779]">
-                <Filter className="h-4 w-4" />
+            <div className="flex items-center justify-between gap-2 border-b border-[#D4A853]/20 pb-3">
+              <div className="flex items-center gap-1.5 text-sm font-bold text-[#EAC779] whitespace-nowrap">
+                <Filter className="h-4 w-4 shrink-0" />
                 <span>উন্নত ফিল্টার প্যানেল</span>
               </div>
               <button
                 type="button"
                 onClick={handleClearAllFilters}
-                className="text-xs text-[#9DA6B5] hover:text-[#EAC779] cursor-pointer"
+                className="text-xs text-[#9DA6B5] hover:text-[#EAC779] whitespace-nowrap shrink-0 cursor-pointer"
               >
                 রিসেট
               </button>
@@ -525,7 +519,11 @@ export function QuestionSelectionWorkspace({
               <Input
                 value={filters.search}
                 onChange={(e) => setFilters((f) => ({ ...f, search: e.target.value }))}
-                placeholder="প্রশ্ন, উদ্দীপক বা সূত্র খুঁজুন..."
+                placeholder={
+                  filters.language === 'en'
+                    ? 'Search English questions, formulas...'
+                    : 'প্রশ্ন, উদ্দীপক বা সূত্র খুঁজুন...'
+                }
                 className="pl-9"
               />
             </div>
@@ -553,94 +551,8 @@ export function QuestionSelectionWorkspace({
               </div>
             </div>
 
-            {/* 2. Domain-Specific Filters (Academic vs Admission strictly separated) */}
-            {meta.domain === 'academic' ? (
-              <div className="space-y-3 border-t border-[#D4A853]/15 pt-4">
-                <p className="text-xs font-bold tracking-wide text-[#EAC779]">২. একাডেমিক ফিল্টার</p>
-                <Select
-                  value={filters.classId || ''}
-                  onChange={(e) =>
-                    setFilters((f) => ({
-                      ...f,
-                      classId: e.target.value || undefined,
-                      subjectId: undefined,
-                      chapterIds: [],
-                      topicIds: [],
-                    }))
-                  }
-                >
-                  <option value="">সকল শ্রেণি (১–১২)</option>
-                  {academicCat.classes.map((cls) => (
-                    <option key={cls.id} value={cls.id}>
-                      {cls.nameBn}
-                    </option>
-                  ))}
-                </Select>
-
-                <Select
-                  value={filters.subjectId || ''}
-                  onChange={(e) =>
-                    setFilters((f) => ({
-                      ...f,
-                      subjectId: e.target.value || undefined,
-                      chapterIds: [],
-                      topicIds: [],
-                    }))
-                  }
-                >
-                  <option value="">সকল বিষয়</option>
-                  {academicSubjects.map((sub) => (
-                    <option key={sub.id} value={sub.id}>
-                      {sub.nameBn}
-                    </option>
-                  ))}
-                </Select>
-
-                {academicChapters.length > 0 && (
-                  <div className="space-y-1.5 max-h-36 overflow-y-auto pr-1">
-                    <p className="text-[11px] font-semibold text-[#9DA6B5]">অধ্যায়সমূহ (একাধিক)</p>
-                    {academicChapters.map((ch) => (
-                      <label key={ch.id} className="flex items-start gap-2 text-xs text-[#C2C8D3] cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={filters.chapterIds.includes(ch.id)}
-                          onChange={() =>
-                            setFilters((f) => ({
-                              ...f,
-                              chapterIds: toggleInArray(f.chapterIds, ch.id),
-                            }))
-                          }
-                          className="mt-0.5 accent-[#D4A853]"
-                        />
-                        <span>{ch.nameBn}</span>
-                      </label>
-                    ))}
-                  </div>
-                )}
-
-                {academicTopics.length > 0 && (
-                  <div className="space-y-1.5 max-h-32 overflow-y-auto pr-1">
-                    <p className="text-[11px] font-semibold text-[#9DA6B5]">টপিকসমূহ (একাধিক)</p>
-                    {academicTopics.map((t) => (
-                      <label key={t.id} className="flex items-start gap-2 text-xs text-[#C2C8D3] cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={filters.topicIds.includes(t.id)}
-                          onChange={() =>
-                            setFilters((f) => ({
-                              ...f,
-                              topicIds: toggleInArray(f.topicIds, t.id),
-                            }))
-                          }
-                          className="mt-0.5 accent-[#D4A853]"
-                        />
-                        <span>{t.nameBn}</span>
-                      </label>
-                    ))}
-                  </div>
-                )}
-              </div>
-            ) : (
+            {/* 2. Admission-Specific Filters (Academic class/subject/chapter/topic are already set in Step 1-2) */}
+            {meta.domain === 'admission' && (
               <div className="space-y-3 border-t border-[#D4A853]/15 pt-4">
                 <p className="text-xs font-bold tracking-wide text-[#EAC779]">২. ভর্তি পরীক্ষার ফিল্টার</p>
                 <Select
@@ -733,9 +645,11 @@ export function QuestionSelectionWorkspace({
               </div>
             )}
 
-            {/* 3. Difficulty */}
+            {/* Difficulty */}
             <div className="space-y-2 border-t border-[#D4A853]/15 pt-4">
-              <p className="text-xs font-bold tracking-wide text-[#EAC779]">৩. কঠিনতার স্তর</p>
+              <p className="text-xs font-bold tracking-wide text-[#EAC779]">
+                {meta.domain === 'academic' ? '২. কঠিনতার স্তর' : '৩. কঠিনতার স্তর'}
+              </p>
               <div className="grid grid-cols-3 gap-1.5">
                 {(['easy', 'medium', 'hard'] as QuestionDifficulty[]).map((diff) => {
                   const active = filters.difficulties.includes(diff);
@@ -759,9 +673,11 @@ export function QuestionSelectionWorkspace({
               </div>
             </div>
 
-            {/* 4. Question Types (Multi-select) */}
+            {/* Question Types (Multi-select) */}
             <div className="space-y-2 border-t border-[#D4A853]/15 pt-4">
-              <p className="text-xs font-bold tracking-wide text-[#EAC779]">৪. প্রশ্নের ধরন (একাধিক)</p>
+              <p className="text-xs font-bold tracking-wide text-[#EAC779]">
+                {meta.domain === 'academic' ? '৩. প্রশ্নের ধরন (একাধিক)' : '৪. প্রশ্নের ধরন (একাধিক)'}
+              </p>
               <div className="grid grid-cols-1 gap-1.5">
                 {QUESTION_TYPES_ORDERED.map((qt) => (
                   <label key={qt} className="flex items-center gap-2 text-xs text-[#C2C8D3] cursor-pointer">
@@ -779,10 +695,12 @@ export function QuestionSelectionWorkspace({
               </div>
             </div>
 
-            {/* 5. Education Boards */}
+            {/* Education Boards */}
             <div className="space-y-2 border-t border-[#D4A853]/15 pt-4">
               <div className="flex items-center justify-between">
-                <p className="text-xs font-bold tracking-wide text-[#EAC779]">৫. শিক্ষা বোর্ড</p>
+                <p className="text-xs font-bold tracking-wide text-[#EAC779]">
+                  {meta.domain === 'academic' ? '৪. শিক্ষা বোর্ড' : '৫. শিক্ষা বোর্ড'}
+                </p>
                 {filters.boards.length > 0 && (
                   <button
                     type="button"
@@ -816,10 +734,12 @@ export function QuestionSelectionWorkspace({
               </div>
             </div>
 
-            {/* 6. Board / Admission Year (2010–2026 + Range) */}
+            {/* Board / Admission Year (2010–2026 + Range) */}
             <div className="space-y-2.5 border-t border-[#D4A853]/15 pt-4">
               <p className="text-xs font-bold tracking-wide text-[#EAC779]">
-                ৬. পরীক্ষার সাল (২০১০–২০২৬)
+                {meta.domain === 'academic'
+                  ? '৫. পরীক্ষার সাল (২০১০–২০২৬)'
+                  : '৬. পরীক্ষার সাল (২০১০–২০২৬)'}
               </p>
               <div className="grid grid-cols-2 gap-2">
                 <Select
@@ -878,9 +798,11 @@ export function QuestionSelectionWorkspace({
               </div>
             </div>
 
-            {/* 7. Answer / Usage / Sort */}
+            {/* Answer / Usage / Sort */}
             <div className="space-y-2.5 border-t border-[#D4A853]/15 pt-4">
-              <p className="text-xs font-bold tracking-wide text-[#EAC779]">৭. অন্যান্য ফিল্টার ও ক্রম</p>
+              <p className="text-xs font-bold tracking-wide text-[#EAC779]">
+                {meta.domain === 'academic' ? '৬. অন্যান্য ফিল্টার ও ক্রম' : '৭. অন্যান্য ফিল্টার ও ক্রম'}
+              </p>
               <Select
                 value={filters.answerFilter}
                 onChange={(e) =>
@@ -948,7 +870,6 @@ export function QuestionSelectionWorkspace({
                         type="button"
                         onClick={() => {
                           setFilters(pr.filters);
-                          pushToast({ title: `"${pr.name}" ফিল্টার প্রয়োগ হয়েছে`, variant: 'info' });
                         }}
                         className="truncate text-left text-[#F3EEE3] hover:text-[#EAC779] cursor-pointer"
                       >
@@ -978,8 +899,16 @@ export function QuestionSelectionWorkspace({
           {/* Available Questions Column */}
           <div className="xl:col-span-7 space-y-4">
             <Card className="p-3.5 flex flex-wrap items-center justify-between gap-3">
-              <div className="text-sm font-semibold text-[#F5EFE2] tabular-nums">
-                পাওয়া গেছে: <span className="text-[#EAC779]">{toBanglaDigits(availableQuestions.length)}টি প্রশ্ন</span>
+              <div className="text-sm font-semibold text-[#F5EFE2] tabular-nums flex flex-wrap items-center gap-2">
+                <span>
+                  পাওয়া গেছে:{' '}
+                  <span className="text-[#EAC779]">{toBanglaDigits(availableQuestions.length)}টি প্রশ্ন</span>
+                </span>
+                {meta.targetQuestionCount && (
+                  <span className="text-xs font-medium text-[#9DA6B5]">
+                    · নির্ধারিত: <span className="text-[#F5EFE2]">{toBanglaDigits(meta.targetQuestionCount)}টি</span>
+                  </span>
+                )}
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <Button variant="secondary" size="sm" onClick={handleSelectAllVisible}>
@@ -989,10 +918,10 @@ export function QuestionSelectionWorkspace({
                   <input
                     type="number"
                     min={1}
-                    max={50}
+                    max={500}
                     value={randomCount}
                     onChange={(e) => setRandomCount(Math.max(1, Number(e.target.value) || 1))}
-                    className="w-11 bg-transparent text-xs text-center text-[#F3EEE3] focus:outline-none tabular-nums"
+                    className="w-12 bg-transparent text-xs text-center text-[#F3EEE3] focus:outline-none tabular-nums"
                     aria-label="র‍্যান্ডম প্রশ্ন সংখ্যা"
                   />
                   <button
@@ -1021,13 +950,32 @@ export function QuestionSelectionWorkspace({
               </Card>
             ) : availableQuestions.length === 0 ? (
               <Card className="p-10 text-center space-y-3">
-                <p className="text-base font-bold text-[#F5EFE2]">নির্বাচিত ফিল্টারে কোনো প্রশ্ন পাওয়া যায়নি</p>
-                <p className="text-sm text-[#9DA6B5]">
-                  বোর্ড, সাল বা অধ্যায় ফিল্টার কিছুটা শিথিল করে দেখুন অথবা সব ফিল্টার রিসেট করুন।
+                <p className="text-base font-bold text-[#F5EFE2]">
+                  {filters.language === 'en'
+                    ? 'এই ফিল্টারে কোনো English Version প্রশ্ন পাওয়া যায়নি'
+                    : filters.language === 'bn'
+                    ? 'এই ফিল্টারে কোনো বাংলা ভার্সন প্রশ্ন পাওয়া যায়নি'
+                    : 'নির্বাচিত ফিল্টারে কোনো প্রশ্ন পাওয়া যায়নি'}
                 </p>
-                <Button variant="secondary" size="sm" onClick={handleClearAllFilters}>
-                  সব ফিল্টার রিসেট করুন
-                </Button>
+                <p className="text-sm text-[#9DA6B5]">
+                  {filters.language === 'en'
+                    ? 'অ্যাডমিন প্যানেল থেকে এই শ্রেণি/বিষয়ের English Version প্রশ্ন আপলোড করতে পারবেন অথবা নিচ থেকে ফিল্টার পরিবর্তন করুন।'
+                    : 'বোর্ড, সাল বা অধ্যায় ফিল্টার কিছুটা শিথিল করে দেখুন অথবা সব ফিল্টার রিসেট করুন।'}
+                </p>
+                <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+                  {filters.language && filters.language !== 'all' && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setFilters((f) => ({ ...f, language: 'all' }))}
+                    >
+                      বাংলা ও English সব প্রশ্ন দেখুন
+                    </Button>
+                  )}
+                  <Button variant="secondary" size="sm" onClick={handleClearAllFilters}>
+                    সব ফিল্টার রিসেট করুন
+                  </Button>
+                </div>
               </Card>
             ) : (
               <div className="space-y-3">
@@ -1045,6 +993,15 @@ export function QuestionSelectionWorkspace({
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                         <div className="flex flex-wrap items-center gap-1.5 text-[#B8C0CE]">
+                          <span
+                            className={`rounded border px-2 py-0.5 font-bold ${
+                              q.language === 'en'
+                                ? 'border-sky-400/35 bg-sky-950/60 text-sky-200'
+                                : 'border-[#F57C1F]/35 bg-[#F57C1F]/15 text-[#FDBA74]'
+                            }`}
+                          >
+                            {q.language === 'en' ? 'English' : 'বাংলা'}
+                          </span>
                           <span className="rounded bg-[#141922] border border-[#D4A853]/30 px-2 py-0.5 font-semibold text-[#EAC779]">
                             {QUESTION_TYPE_LABELS_BN[q.questionTypeCode] || q.questionTypeCode}
                           </span>

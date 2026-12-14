@@ -5,6 +5,8 @@ import {
   Calculator,
   CheckSquare,
   FileSpreadsheet,
+  FileText,
+  GitCompareArrows,
   Image as ImageIcon,
   PenLine,
   Plus,
@@ -21,10 +23,14 @@ export function getQuestionTypeIcon(code: QuestionTypeCode, className = 'h-4 w-4
       return <FileSpreadsheet className={className} />;
     case 'short':
       return <AlignLeft className={className} />;
+    case 'broad':
+      return <FileText className={className} />;
     case 'fill_blank':
       return <PenLine className={className} />;
     case 'true_false':
       return <ToggleLeft className={className} />;
+    case 'matching':
+      return <GitCompareArrows className={className} />;
     case 'math':
       return <Calculator className={className} />;
     case 'image_based':

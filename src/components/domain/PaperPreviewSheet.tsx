@@ -1,5 +1,6 @@
 import React from 'react';
 import { toBanglaDigits } from '../../lib/bn';
+import { sanitizeInlineHtml, stripHtmlToText } from '../../lib/richText';
 import { calculatePaperTotalMarks } from '../../lib/rules';
 import type { QuestionPaper } from '../../types/domain';
 
@@ -24,21 +25,22 @@ export function PaperPreviewSheet({
           {paper.schoolLogoDataUrl && (
             <img
               src={paper.schoolLogoDataUrl}
-              alt={`${paper.schoolName} লোগো`}
+              alt={`${stripHtmlToText(paper.schoolName)} লোগো`}
               referrerPolicy="no-referrer"
               className="h-14 w-14 object-contain"
             />
           )}
-          <h1 className="font-display text-xl sm:text-2xl font-bold tracking-tight text-slate-900">
-            {paper.schoolName}
-          </h1>
+          <h1
+            className="font-display text-xl sm:text-2xl font-bold tracking-tight text-slate-900"
+            dangerouslySetInnerHTML={{ __html: sanitizeInlineHtml(paper.schoolName) }}
+          />
         </div>
-        <p className="mt-1 text-base font-semibold text-slate-800">{paper.examName}</p>
-        <p className="mt-0.5 text-sm text-slate-700">{paper.title}</p>
+        <p className="mt-1 text-base font-semibold text-slate-800">{stripHtmlToText(paper.examName)}</p>
+        <p className="mt-0.5 text-sm text-slate-700">{stripHtmlToText(paper.title)}</p>
 
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-300 pt-2.5 text-sm font-medium text-slate-800 tabular-nums">
-          <span>শ্রেণি: {classNameLabel}</span>
-          <span>বিষয়: {subjectNameLabel}</span>
+          <span>শ্রেণি: {stripHtmlToText(classNameLabel)}</span>
+          <span>বিষয়: {stripHtmlToText(subjectNameLabel)}</span>
           <span>সময়: {toBanglaDigits(paper.durationMinutes)} মিনিট</span>
           <span>পূর্ণমান: {toBanglaDigits(totalMarks)}</span>
         </div>
@@ -66,7 +68,7 @@ export function PaperPreviewSheet({
       {/* সাধারণ নির্দেশনা */}
       <div className="mt-4 border-b border-slate-200 pb-3 text-sm text-slate-700">
         <span className="font-semibold text-slate-900">নির্দেশনা: </span>
-        <span>{paper.instructions}</span>
+        <span dangerouslySetInnerHTML={{ __html: sanitizeInlineHtml(paper.instructions) }} />
       </div>
 
       {/* প্রশ্নসমূহ */}
@@ -78,7 +80,9 @@ export function PaperPreviewSheet({
         <ol className="mt-6 space-y-6">
           {paper.items.map((item, idx) => {
             const q = item.snapshot;
-            const numLabel = toBanglaDigits(idx + 1);
+            const numLabel = item.customNumber
+              ? stripHtmlToText(item.customNumber).replace(/\.$/, '')
+              : toBanglaDigits(idx + 1);
             return (
               <li key={item.id} className="print-avoid-break">
                 <div className="flex items-start justify-between gap-4">
@@ -86,19 +90,20 @@ export function PaperPreviewSheet({
                     {q.stimulus && (
                       <p className="rounded border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm sm:text-base leading-relaxed text-slate-800">
                         <span className="font-semibold">{numLabel}. </span>
-                        {q.stimulus}
+                        <span dangerouslySetInnerHTML={{ __html: sanitizeInlineHtml(q.stimulus) }} />
                       </p>
                     )}
 
                     <p className="text-sm sm:text-base leading-relaxed text-slate-900">
                       {!q.stimulus && <span className="font-semibold mr-1.5">{numLabel}.</span>}
-                      <span>{q.prompt}</span>
+                      <span dangerouslySetInnerHTML={{ __html: sanitizeInlineHtml(q.prompt) }} />
                     </p>
 
                     {q.equationLatex && (
-                      <div className="pl-5 font-mono text-sm text-slate-800">
-                        {q.equationLatex}
-                      </div>
+                      <div
+                        className="pl-5 font-mono text-sm text-slate-800"
+                        dangerouslySetInnerHTML={{ __html: sanitizeInlineHtml(q.equationLatex) }}
+                      />
                     )}
 
                     {q.imageUrl && (
@@ -116,7 +121,8 @@ export function PaperPreviewSheet({
                       <div className="grid grid-cols-1 gap-1.5 pl-5 pt-1 sm:grid-cols-2 text-sm text-slate-800">
                         {q.options.map((opt) => (
                           <div key={opt.id}>
-                            <span className="font-medium">({opt.label})</span> {opt.text}
+                            <span className="font-medium">({stripHtmlToText(opt.label)})</span>{' '}
+                            <span dangerouslySetInnerHTML={{ __html: sanitizeInlineHtml(opt.text) }} />
                           </div>
                         ))}
                       </div>
@@ -127,7 +133,8 @@ export function PaperPreviewSheet({
                         {q.subParts.map((part) => (
                           <div key={part.id} className="flex items-baseline justify-between gap-3">
                             <span>
-                              <span className="font-medium">{part.label})</span> {part.prompt}
+                              <span className="font-medium">{stripHtmlToText(part.label)})</span>{' '}
+                              <span dangerouslySetInnerHTML={{ __html: sanitizeInlineHtml(part.prompt) }} />
                             </span>
                             <span className="shrink-0 text-sm text-slate-600 tabular-nums">
                               [{toBanglaDigits(part.marks)}]
@@ -164,21 +171,30 @@ export function PaperPreviewSheet({
                   </p>
                   {q.correctAnswerText && (
                     <p className="mt-1 text-slate-800">
-                      <span className="font-medium">সঠিক উত্তর:</span> {q.correctAnswerText}
+                      <span className="font-medium">সঠিক উত্তর:</span>{' '}
+                      <span
+                        dangerouslySetInnerHTML={{
+                          __html: sanitizeInlineHtml(q.correctAnswerText),
+                        }}
+                      />
                     </p>
                   )}
                   {q.subParts && q.subParts.length > 0 && (
                     <ul className="mt-1.5 space-y-1 text-slate-800">
                       {q.subParts.map((sp) => (
                         <li key={`ans-sp-${sp.id}`}>
-                          <span className="font-medium">{sp.label})</span> {sp.answer}
+                          <span className="font-medium">{stripHtmlToText(sp.label)})</span>{' '}
+                          <span dangerouslySetInnerHTML={{ __html: sanitizeInlineHtml(sp.answer) }} />
                         </li>
                       ))}
                     </ul>
                   )}
                   {q.explanation && (
                     <p className="mt-1.5 text-sm text-slate-600">
-                      <span className="font-medium">ব্যাখ্যা:</span> {q.explanation}
+                      <span className="font-medium">ব্যাখ্যা:</span>{' '}
+                      <span
+                        dangerouslySetInnerHTML={{ __html: sanitizeInlineHtml(q.explanation) }}
+                      />
                     </p>
                   )}
                 </li>
@@ -191,7 +207,11 @@ export function PaperPreviewSheet({
       {/* হেডার/ফুটার তথ্য */}
       {(paper.includeHeaderFooter || paper.includePageNumbers) && (
         <footer className="mt-10 flex items-center justify-between border-t border-slate-200 pt-3 text-sm text-slate-500 tabular-nums">
-          <span>{paper.includeHeaderFooter ? `${paper.schoolName} · ${paper.examName}` : ''}</span>
+          <span>
+            {paper.includeHeaderFooter
+              ? `${stripHtmlToText(paper.schoolName)} · ${stripHtmlToText(paper.examName)}`
+              : ''}
+          </span>
           <span>{paper.includePageNumbers ? 'পৃষ্ঠা ১ / ১' : ''}</span>
         </footer>
       )}

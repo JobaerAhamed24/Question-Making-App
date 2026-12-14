@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowDown,
   ArrowLeft,
@@ -14,7 +14,6 @@ import {
   Minimize2,
   Palette,
   Plus,
-  Printer,
   Save,
   Sparkles,
   Trash2,
@@ -25,6 +24,7 @@ import { Button, Card, FormField, Input, Select, Textarea } from '../../componen
 import { useAuth } from '../../contexts/AuthContext';
 import { useToast } from '../../contexts/ToastContext';
 import { toBanglaDigits } from '../../lib/bn';
+import { exportSlidesToPdf } from '../../lib/pdfExport';
 import { questionBankService } from '../../services/questionBankService';
 import {
   createDefaultDeckConfig,
@@ -55,23 +55,49 @@ function getAspectClass(ratio: SlideAspectRatio): string {
   return 'aspect-video';
 }
 
+const SLIDE_EXPORT_DIMENSIONS: Record<SlideAspectRatio, { width: number; height: number }> = {
+  '16:9': { width: 1280, height: 720 },
+  '16:10': { width: 1280, height: 800 },
+  '4:3': { width: 1200, height: 900 },
+};
+
+function isLightHexColor(hex: string): boolean {
+  const clean = hex.replace('#', '').trim();
+  if (clean.length !== 3 && clean.length !== 6) return false;
+  const full =
+    clean.length === 3
+      ? clean
+          .split('')
+          .map((c) => c + c)
+          .join('')
+      : clean;
+  const r = parseInt(full.slice(0, 2), 16);
+  const g = parseInt(full.slice(2, 4), 16);
+  const b = parseInt(full.slice(4, 6), 16);
+  if (Number.isNaN(r) || Number.isNaN(g) || Number.isNaN(b)) return false;
+  return (0.299 * r + 0.587 * g + 0.114 * b) / 255 > 0.58;
+}
+
 function SlideCanvasView({
   slide,
   config,
   slideNumber,
   totalSlides,
   compact = false,
+  exportMode = false,
 }: {
   slide: SlideItem;
   config: SlideDeckConfig;
   slideNumber: number;
   totalSlides: number;
   compact?: boolean;
+  exportMode?: boolean;
 }) {
+  const isLightSlide = isLightHexColor(config.customBgColor);
   const bgStyle: React.CSSProperties = {
     backgroundColor: config.customBgColor,
     color: config.customTextColor,
-    fontFamily: `"${config.fontFamily}", "Hind Siliguri", sans-serif`,
+    fontFamily: `"${config.fontFamily}", "Noto Sans Bengali", sans-serif`,
     backgroundImage:
       config.backgroundStyle === 'gradient'
         ? `radial-gradient(circle at 85% 15%, ${config.customAccentColor}26, transparent 52%), radial-gradient(circle at 12% 88%, ${config.customAccentColor}18, transparent 48%)`
@@ -84,6 +110,12 @@ function SlideCanvasView({
   const scalePromptClass =
     compact
       ? 'text-[10px]'
+      : exportMode
+      ? config.typographyScale === 'classroom'
+        ? 'text-[26px]'
+        : config.typographyScale === 'compact'
+        ? 'text-lg'
+        : 'text-xl'
       : config.typographyScale === 'classroom'
       ? 'text-xl sm:text-2xl lg:text-[26px]'
       : config.typographyScale === 'compact'
@@ -93,6 +125,12 @@ function SlideCanvasView({
   const scaleOptionClass =
     compact
       ? 'text-[8px]'
+      : exportMode
+      ? config.typographyScale === 'classroom'
+        ? 'text-lg'
+        : config.typographyScale === 'compact'
+        ? 'text-sm'
+        : 'text-base'
       : config.typographyScale === 'classroom'
       ? 'text-base sm:text-lg'
       : config.typographyScale === 'compact'
@@ -106,7 +144,7 @@ function SlideCanvasView({
     <div
       style={bgStyle}
       className={`relative w-full h-full overflow-hidden flex flex-col justify-between select-none ${
-        compact ? 'p-2.5' : 'p-6 sm:p-8 lg:p-10'
+        compact ? 'p-2.5' : exportMode ? 'p-10' : 'p-6 sm:p-8 lg:p-10'
       }`}
     >
       {/* Top accent bar */}
@@ -129,6 +167,10 @@ function SlideCanvasView({
             className={`font-bold leading-tight text-balance ${
               compact
                 ? 'text-xs'
+                : exportMode
+                ? config.typographyScale === 'classroom'
+                  ? 'text-4xl'
+                  : 'text-3xl'
                 : config.typographyScale === 'classroom'
                 ? 'text-3xl sm:text-4xl'
                 : 'text-2xl sm:text-3xl'
@@ -138,7 +180,9 @@ function SlideCanvasView({
           </h2>
           {slide.subtitle && (
             <p
-              className={`${compact ? 'text-[8px]' : 'text-base sm:text-lg'} font-medium opacity-90`}
+              className={`${
+                compact ? 'text-[8px]' : exportMode ? 'text-lg' : 'text-base sm:text-lg'
+              } font-medium opacity-90`}
               style={{ color: config.customAccentColor }}
             >
               {slide.subtitle}
@@ -151,17 +195,26 @@ function SlideCanvasView({
           )}
         </div>
       ) : (
-        <div className="flex-1 flex flex-col justify-between gap-3 pt-1">
+        <div className="flex-1 min-h-0 flex flex-col justify-between gap-3 pt-1">
           <div className="space-y-2">
             <div className="flex items-center justify-between gap-2">
               <span
-                className={`font-bold tracking-wide ${compact ? 'text-[7px]' : 'text-xs sm:text-sm'}`}
+                className={`font-bold tracking-wide ${
+                  compact ? 'text-[7px]' : exportMode ? 'text-sm' : 'text-xs sm:text-sm'
+                }`}
                 style={{ color: config.customAccentColor }}
               >
                 {slide.title}
               </span>
               {isAnswer && !compact && (
-                <span className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-0.5 rounded border border-emerald-400/50 bg-emerald-500/15 text-emerald-300">
+                <span
+                  style={{
+                    borderColor: isLightSlide ? 'rgba(5, 150, 105, 0.45)' : 'rgba(52, 211, 153, 0.5)',
+                    backgroundColor: isLightSlide ? 'rgba(16, 185, 129, 0.14)' : 'rgba(16, 185, 129, 0.16)',
+                    color: isLightSlide ? '#065F46' : '#6EE7B7',
+                  }}
+                  className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-0.5 rounded border"
+                >
                   <Check className="h-3.5 w-3.5" />
                   সঠিক উত্তর
                 </span>
@@ -180,7 +233,9 @@ function SlideCanvasView({
                 config.layoutMode === 'stacked'
                   ? 'grid-cols-1'
                   : config.layoutMode === 'split-focus'
-                  ? 'grid-cols-1 sm:grid-cols-2'
+                  ? exportMode
+                    ? 'grid-cols-2'
+                    : 'grid-cols-1 sm:grid-cols-2'
                   : 'grid-cols-2'
               }`}
             >
@@ -190,13 +245,23 @@ function SlideCanvasView({
                   <div
                     key={`${opt.label}-${idx}`}
                     style={{
-                      borderColor: highlight ? '#34D399' : `${config.customAccentColor}45`,
+                      borderColor: highlight
+                        ? isLightSlide
+                          ? '#059669'
+                          : '#34D399'
+                        : `${config.customAccentColor}45`,
                       backgroundColor: highlight
-                        ? 'rgba(16, 185, 129, 0.2)'
+                        ? isLightSlide
+                          ? 'rgba(16, 185, 129, 0.14)'
+                          : 'rgba(16, 185, 129, 0.2)'
                         : `${config.customAccentColor}0F`,
                     }}
                     className={`rounded-lg border transition-colors flex items-center gap-2.5 ${
-                      compact ? 'px-1.5 py-1' : 'px-3.5 py-2.5 sm:py-3'
+                      compact
+                        ? 'px-1.5 py-1'
+                        : exportMode
+                        ? 'px-3.5 py-3'
+                        : 'px-3.5 py-2.5 sm:py-3'
                     }`}
                   >
                     <span
@@ -210,11 +275,14 @@ function SlideCanvasView({
                     >
                       {opt.label}
                     </span>
-                    <span className={`font-medium leading-snug ${scaleOptionClass} flex-1`}>
+                    <span className={`font-medium leading-snug ${scaleOptionClass} flex-1 min-w-0`}>
                       {opt.text}
                     </span>
                     {highlight && !compact && (
-                      <Check className="h-4 w-4 text-emerald-400 shrink-0" />
+                      <Check
+                        className="h-4 w-4 shrink-0"
+                        style={{ color: isLightSlide ? '#059669' : '#34D399' }}
+                      />
                     )}
                   </div>
                 );
@@ -225,7 +293,9 @@ function SlideCanvasView({
           {/* Explanation on Answer slides */}
           {isAnswer && slide.explanation && !compact && (
             <div
-              className="rounded-lg border px-3.5 py-2 text-xs sm:text-sm leading-relaxed"
+              className={`rounded-lg border px-3.5 py-2 ${
+                exportMode ? 'text-sm' : 'text-xs sm:text-sm'
+              } leading-relaxed`}
               style={{
                 borderColor: `${config.customAccentColor}45`,
                 backgroundColor: `${config.customAccentColor}14`,
@@ -242,9 +312,14 @@ function SlideCanvasView({
 
       {/* Slide footer */}
       {!compact && (
-        <div className="flex items-center justify-between text-[11px] opacity-65 pt-2 border-t border-current/10">
+        <div
+          style={{
+            borderColor: isLightSlide ? 'rgba(15, 23, 42, 0.14)' : 'rgba(255, 255, 255, 0.14)',
+          }}
+          className="flex items-center justify-between text-[11px] opacity-70 pt-2 border-t"
+        >
           <span className="truncate">{config.presenterName || config.title}</span>
-          <span className="font-mono tabular-nums">
+          <span className="font-mono tabular-nums shrink-0">
             {toBanglaDigits(slideNumber)} / {toBanglaDigits(totalSlides)}
           </span>
         </div>
@@ -267,7 +342,9 @@ export function SlideMakerPage() {
   const [rightTab, setRightTab] = useState<'edit' | 'design'>('design');
   const [deckId] = useState(() => `deck-${Date.now()}`);
   const [isExportingPptx, setIsExportingPptx] = useState(false);
+  const [isExportingPdf, setIsExportingPdf] = useState(false);
   const [isPresenting, setIsPresenting] = useState(false);
+  const pdfSlidesContainerRef = useRef<HTMLDivElement>(null);
 
   // Import / Paste Modal State
   const [showImportModal, setShowImportModal] = useState(false);
@@ -466,12 +543,46 @@ export function SlideMakerPage() {
     }
   };
 
-  const handlePrintPdf = () => {
-    document.body.classList.add('printing-slides-mode');
-    window.print();
-    window.setTimeout(() => {
-      document.body.classList.remove('printing-slides-mode');
-    }, 500);
+  const handleExportPdf = async () => {
+    if (isExportingPdf || slides.length === 0) return;
+    setIsExportingPdf(true);
+    try {
+      await new Promise<void>((resolve) => {
+        requestAnimationFrame(() => {
+          window.setTimeout(resolve, 100);
+        });
+      });
+
+      const container = pdfSlidesContainerRef.current;
+      const slideElements = container
+        ? (Array.from(container.querySelectorAll('[data-pdf-slide="true"]')) as HTMLElement[])
+        : [];
+
+      const safeTitle =
+        (config.title || 'presentation-slides').replace(/[\\/:*?"<>|]/g, '').trim() ||
+        'presentation-slides';
+
+      await exportSlidesToPdf({
+        slideElements,
+        filename: `${safeTitle}.pdf`,
+        aspectRatio: config.aspectRatio,
+        backgroundColor: config.customBgColor,
+      });
+
+      pushToast({
+        title: 'স্লাইড PDF ডাউনলোড হয়েছে',
+        description: `${toBanglaDigits(slides.length)}টি ল্যান্ডস্কেপ স্লাইড (${config.aspectRatio}) .pdf ফাইলে সংরক্ষিত।`,
+        variant: 'success',
+      });
+    } catch (err) {
+      pushToast({
+        title: 'স্লাইড PDF তৈরি ব্যর্থ হয়েছে',
+        description: err instanceof Error ? err.message : 'পুনরায় চেষ্টা করুন।',
+        variant: 'error',
+      });
+    } finally {
+      setIsExportingPdf(false);
+    }
   };
 
   const handleSaveDeck = async () => {
@@ -542,9 +653,14 @@ export function SlideMakerPage() {
                 <Maximize2 className="h-4 w-4" />
                 <span>প্রেজেন্ট</span>
               </Button>
-              <Button variant="secondary" size="sm" onClick={handlePrintPdf}>
-                <Printer className="h-4 w-4" />
-                <span>PDF ডাউনলোড</span>
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={handleExportPdf}
+                disabled={isExportingPdf}
+              >
+                <FileText className="h-4 w-4" />
+                <span>{isExportingPdf ? 'PDF তৈরি হচ্ছে...' : 'PDF ডাউনলোড'}</span>
               </Button>
               <Button
                 variant="primary"
@@ -1250,12 +1366,48 @@ export function SlideMakerPage() {
         </div>
       )}
 
-      {/* Print-Only Landscape Slide Deck (for Browser Save-as-PDF) */}
+      {/* Offscreen Canonical Landscape Slide Renderer for Direct PDF Export */}
+      {isExportingPdf && (
+        <div
+          ref={pdfSlidesContainerRef}
+          aria-hidden="true"
+          className="no-print pointer-events-none"
+          style={{
+            position: 'fixed',
+            left: '-100000px',
+            top: 0,
+            width: `${SLIDE_EXPORT_DIMENSIONS[config.aspectRatio].width}px`,
+            zIndex: -1,
+          }}
+        >
+          {slides.map((s, idx) => (
+            <div
+              key={`pdf-render-${s.id}`}
+              data-pdf-slide="true"
+              style={{
+                width: `${SLIDE_EXPORT_DIMENSIONS[config.aspectRatio].width}px`,
+                height: `${SLIDE_EXPORT_DIMENSIONS[config.aspectRatio].height}px`,
+                overflow: 'hidden',
+              }}
+            >
+              <SlideCanvasView
+                slide={s}
+                config={config}
+                slideNumber={idx + 1}
+                totalSlides={slides.length}
+                exportMode
+              />
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* Print-Only Landscape Slide Deck (fallback if user presses browser Ctrl+P) */}
       <div className="hidden print:block print-slide-deck">
         {slides.map((s, idx) => (
           <div
             key={`print-${s.id}`}
-            className="print-slide-page w-full h-screen page-break-after-always overflow-hidden"
+            className={`print-slide-page w-full overflow-hidden ${getAspectClass(config.aspectRatio)}`}
           >
             <SlideCanvasView
               slide={s}
