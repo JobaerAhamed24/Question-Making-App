@@ -28,6 +28,7 @@ import {
   getDifficultyLabelBn,
   toBanglaDigits,
 } from '../../lib/bn';
+import { renderMathInlineHtml } from '../../lib/richText';
 import {
   createDefaultOmrConfig,
   getAdmissionCategoryLabelBn,
@@ -1031,17 +1032,28 @@ export function QuestionSelectionWorkspace({
 
                       {q.stimulus && (
                         <p className="text-xs italic text-[#C2C8D3] bg-[#090C11] border border-[#D4A853]/15 rounded-lg p-2.5">
-                          উদ্দীপক: {q.stimulus}
+                          উদ্দীপক:{' '}
+                          <span dangerouslySetInnerHTML={{ __html: renderMathInlineHtml(q.stimulus) }} />
                         </p>
                       )}
 
-                      <p className="text-sm font-medium text-[#F5EFE2] leading-relaxed">{q.prompt}</p>
+                      <p
+                        className="text-sm font-medium text-[#F5EFE2] leading-relaxed"
+                        dangerouslySetInnerHTML={{ __html: renderMathInlineHtml(q.prompt) }}
+                      />
 
-                      {q.equationLatex && (
-                        <p className="font-mono text-xs text-[#EAC779] bg-[#090C11] rounded px-2.5 py-1.5 border border-[#D4A853]/20">
-                          {q.equationLatex}
-                        </p>
-                      )}
+                      {q.equationLatex &&
+                        !(
+                          q.questionTypeCode === 'mcq' &&
+                          (q.equationLatex.includes('=>') || q.equationLatex.includes('= ?'))
+                        ) && (
+                          <p
+                            className="text-xs text-[#EAC779] bg-[#090C11] rounded px-2.5 py-1.5 border border-[#D4A853]/20"
+                            dangerouslySetInnerHTML={{
+                              __html: renderMathInlineHtml(q.equationLatex),
+                            }}
+                          />
+                        )}
 
                       {q.options && q.options.length > 0 && (
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-xs text-[#C2C8D3]">
@@ -1051,7 +1063,9 @@ export function QuestionSelectionWorkspace({
                               className="rounded border border-white/10 bg-[#0A0D12] px-2.5 py-1"
                             >
                               <span className="font-semibold text-[#EAC779] mr-1">({opt.label})</span>
-                              {opt.text}
+                              <span
+                                dangerouslySetInnerHTML={{ __html: renderMathInlineHtml(opt.text) }}
+                              />
                             </div>
                           ))}
                         </div>
@@ -1243,15 +1257,30 @@ export function QuestionSelectionWorkspace({
             {previewQuestion.stimulus && (
               <div className="rounded-lg bg-[#090C11] border border-[#D4A853]/20 p-3 text-xs text-[#C2C8D3]">
                 <span className="font-bold text-[#EAC779]">উদ্দীপক: </span>
-                {previewQuestion.stimulus}
+                <span
+                  dangerouslySetInnerHTML={{
+                    __html: renderMathInlineHtml(previewQuestion.stimulus),
+                  }}
+                />
               </div>
             )}
-            <p className="text-base font-semibold text-[#F5EFE2]">{previewQuestion.prompt}</p>
-            {previewQuestion.equationLatex && (
-              <p className="font-mono text-xs text-[#EAC779] bg-[#090C11] p-2.5 rounded border border-[#D4A853]/20">
-                {previewQuestion.equationLatex}
-              </p>
-            )}
+            <p
+              className="text-base font-semibold text-[#F5EFE2]"
+              dangerouslySetInnerHTML={{ __html: renderMathInlineHtml(previewQuestion.prompt) }}
+            />
+            {previewQuestion.equationLatex &&
+              !(
+                previewQuestion.questionTypeCode === 'mcq' &&
+                (previewQuestion.equationLatex.includes('=>') ||
+                  previewQuestion.equationLatex.includes('= ?'))
+              ) && (
+                <p
+                  className="text-xs text-[#EAC779] bg-[#090C11] p-2.5 rounded border border-[#D4A853]/20"
+                  dangerouslySetInnerHTML={{
+                    __html: renderMathInlineHtml(previewQuestion.equationLatex),
+                  }}
+                />
+              )}
             {previewQuestion.options && previewQuestion.options.length > 0 && (
               <div className="space-y-1.5">
                 {previewQuestion.options.map((opt) => (
@@ -1263,7 +1292,9 @@ export function QuestionSelectionWorkspace({
                         : 'border-white/10 bg-[#0A0D12] text-[#C2C8D3]'
                     }`}
                   >
-                    ({opt.label}) {opt.text} {opt.isCorrect ? '✓ সঠিক উত্তর' : ''}
+                    ({opt.label}){' '}
+                    <span dangerouslySetInnerHTML={{ __html: renderMathInlineHtml(opt.text) }} />{' '}
+                    {opt.isCorrect ? '✓ সঠিক উত্তর' : ''}
                   </div>
                 ))}
               </div>
@@ -1273,9 +1304,14 @@ export function QuestionSelectionWorkspace({
                 {previewQuestion.subParts.map((sp) => (
                   <div key={sp.id} className="rounded-lg border border-white/10 bg-[#0A0D12] p-2.5 text-xs">
                     <p className="font-semibold text-[#F5EFE2]">
-                      {sp.label}) {sp.prompt} [{toBanglaDigits(sp.marks)}]
+                      {sp.label}){' '}
+                      <span dangerouslySetInnerHTML={{ __html: renderMathInlineHtml(sp.prompt) }} /> [
+                      {toBanglaDigits(sp.marks)}]
                     </p>
-                    <p className="mt-1 text-emerald-300">উত্তর: {sp.answer}</p>
+                    <p className="mt-1 text-emerald-300">
+                      উত্তর:{' '}
+                      <span dangerouslySetInnerHTML={{ __html: renderMathInlineHtml(sp.answer) }} />
+                    </p>
                   </div>
                 ))}
               </div>
@@ -1283,7 +1319,11 @@ export function QuestionSelectionWorkspace({
             {previewQuestion.correctAnswerText && (
               <div className="rounded-lg border border-emerald-500/30 bg-emerald-950/30 p-3 text-xs text-emerald-200">
                 <span className="font-bold">সঠিক উত্তর: </span>
-                {previewQuestion.correctAnswerText}
+                <span
+                  dangerouslySetInnerHTML={{
+                    __html: renderMathInlineHtml(previewQuestion.correctAnswerText),
+                  }}
+                />
               </div>
             )}
             {previewQuestion.explanation && (

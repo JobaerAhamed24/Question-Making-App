@@ -18,7 +18,7 @@ import {
   Underline,
   X,
 } from 'lucide-react';
-import { sanitizeInlineHtml } from '../../lib/richText';
+import { formatMathHtml, sanitizeInlineHtml } from '../../lib/richText';
 
 interface InlineEditableHtmlProps {
   html: string;
@@ -54,6 +54,7 @@ export function InlineEditableHtml({
       lastCommittedRef.current = cleaned;
       onChangeRef.current(cleaned);
     }
+    return cleaned;
   }, []);
 
   // Sync external html changes (e.g., question replaced, shuffled, or updated from sidebar)
@@ -61,12 +62,11 @@ export function InlineEditableHtml({
     const el = elRef.current;
     if (!el) return;
     const safeHtml = sanitizeInlineHtml(html || '');
-    if (safeHtml !== lastCommittedRef.current) {
-      if (document.activeElement !== el && el.innerHTML !== safeHtml) {
-        el.innerHTML = safeHtml;
-      }
-      lastCommittedRef.current = safeHtml;
+    const displayHtml = formatMathHtml(safeHtml);
+    if (document.activeElement !== el && el.innerHTML !== displayHtml) {
+      el.innerHTML = displayHtml;
     }
+    lastCommittedRef.current = safeHtml;
   }, [html]);
 
   // Listen to programmatic formatting commands fired by FloatingWordToolbar
@@ -79,6 +79,25 @@ export function InlineEditableHtml({
     el.addEventListener('richformat', handleRichFormat);
     return () => el.removeEventListener('richformat', handleRichFormat);
   }, [commitCurrentHtml]);
+
+  const handleFocus = () => {
+    const el = elRef.current;
+    if (!el) return;
+    const rawSafe = sanitizeInlineHtml(html || '');
+    if (el.innerHTML !== rawSafe) {
+      el.innerHTML = rawSafe;
+    }
+  };
+
+  const handleBlur = () => {
+    const el = elRef.current;
+    if (!el) return;
+    const cleaned = commitCurrentHtml() ?? sanitizeInlineHtml(el.innerHTML);
+    const displayHtml = formatMathHtml(cleaned);
+    if (el.innerHTML !== displayHtml) {
+      el.innerHTML = displayHtml;
+    }
+  };
 
   const handlePaste = (e: React.ClipboardEvent<HTMLElement>) => {
     e.preventDefault();
@@ -96,8 +115,9 @@ export function InlineEditableHtml({
     'data-rich-editable': 'true',
     'data-placeholder': placeholder,
     style,
+    onFocus: handleFocus,
     onInput: commitCurrentHtml,
-    onBlur: commitCurrentHtml,
+    onBlur: handleBlur,
     onPaste: handlePaste,
     className: `outline-none rounded-xs transition-colors hover:bg-emerald-500/10 focus:bg-emerald-50/45 focus:ring-1 focus:ring-[#00A859]/45 cursor-text ${className}`,
   };

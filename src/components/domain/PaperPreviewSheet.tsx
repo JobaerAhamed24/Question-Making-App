@@ -1,6 +1,6 @@
 import React from 'react';
 import { toBanglaDigits } from '../../lib/bn';
-import { sanitizeInlineHtml, stripHtmlToText } from '../../lib/richText';
+import { renderMathInlineHtml, sanitizeInlineHtml, stripHtmlToText } from '../../lib/richText';
 import { calculatePaperTotalMarks } from '../../lib/rules';
 import type { QuestionPaper } from '../../types/domain';
 
@@ -90,21 +90,25 @@ export function PaperPreviewSheet({
                     {q.stimulus && (
                       <p className="rounded border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm sm:text-base leading-relaxed text-slate-800">
                         <span className="font-semibold">{numLabel}. </span>
-                        <span dangerouslySetInnerHTML={{ __html: sanitizeInlineHtml(q.stimulus) }} />
+                        <span dangerouslySetInnerHTML={{ __html: renderMathInlineHtml(q.stimulus) }} />
                       </p>
                     )}
 
                     <p className="text-sm sm:text-base leading-relaxed text-slate-900">
                       {!q.stimulus && <span className="font-semibold mr-1.5">{numLabel}.</span>}
-                      <span dangerouslySetInnerHTML={{ __html: sanitizeInlineHtml(q.prompt) }} />
+                      <span dangerouslySetInnerHTML={{ __html: renderMathInlineHtml(q.prompt) }} />
                     </p>
 
-                    {q.equationLatex && (
-                      <div
-                        className="pl-5 font-mono text-sm text-slate-800"
-                        dangerouslySetInnerHTML={{ __html: sanitizeInlineHtml(q.equationLatex) }}
-                      />
-                    )}
+                    {q.equationLatex &&
+                      !(
+                        q.questionTypeCode === 'mcq' &&
+                        (q.equationLatex.includes('=>') || q.equationLatex.includes('= ?'))
+                      ) && (
+                        <div
+                          className="pl-5 text-sm text-slate-800"
+                          dangerouslySetInnerHTML={{ __html: renderMathInlineHtml(q.equationLatex) }}
+                        />
+                      )}
 
                     {q.imageUrl && (
                       <div className="pl-5 pt-1">
@@ -122,7 +126,7 @@ export function PaperPreviewSheet({
                         {q.options.map((opt) => (
                           <div key={opt.id}>
                             <span className="font-medium">({stripHtmlToText(opt.label)})</span>{' '}
-                            <span dangerouslySetInnerHTML={{ __html: sanitizeInlineHtml(opt.text) }} />
+                            <span dangerouslySetInnerHTML={{ __html: renderMathInlineHtml(opt.text) }} />
                           </div>
                         ))}
                       </div>
@@ -134,7 +138,7 @@ export function PaperPreviewSheet({
                           <div key={part.id} className="flex items-baseline justify-between gap-3">
                             <span>
                               <span className="font-medium">{stripHtmlToText(part.label)})</span>{' '}
-                              <span dangerouslySetInnerHTML={{ __html: sanitizeInlineHtml(part.prompt) }} />
+                              <span dangerouslySetInnerHTML={{ __html: renderMathInlineHtml(part.prompt) }} />
                             </span>
                             <span className="shrink-0 text-sm text-slate-600 tabular-nums">
                               [{toBanglaDigits(part.marks)}]
@@ -174,7 +178,7 @@ export function PaperPreviewSheet({
                       <span className="font-medium">সঠিক উত্তর:</span>{' '}
                       <span
                         dangerouslySetInnerHTML={{
-                          __html: sanitizeInlineHtml(q.correctAnswerText),
+                          __html: renderMathInlineHtml(q.correctAnswerText),
                         }}
                       />
                     </p>
@@ -184,7 +188,7 @@ export function PaperPreviewSheet({
                       {q.subParts.map((sp) => (
                         <li key={`ans-sp-${sp.id}`}>
                           <span className="font-medium">{stripHtmlToText(sp.label)})</span>{' '}
-                          <span dangerouslySetInnerHTML={{ __html: sanitizeInlineHtml(sp.answer) }} />
+                          <span dangerouslySetInnerHTML={{ __html: renderMathInlineHtml(sp.answer) }} />
                         </li>
                       ))}
                     </ul>
@@ -193,7 +197,7 @@ export function PaperPreviewSheet({
                     <p className="mt-1.5 text-sm text-slate-600">
                       <span className="font-medium">ব্যাখ্যা:</span>{' '}
                       <span
-                        dangerouslySetInnerHTML={{ __html: sanitizeInlineHtml(q.explanation) }}
+                        dangerouslySetInnerHTML={{ __html: renderMathInlineHtml(q.explanation) }}
                       />
                     </p>
                   )}

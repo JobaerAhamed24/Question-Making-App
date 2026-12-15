@@ -38,6 +38,7 @@ import {
 import { useAuth } from '../../contexts/AuthContext';
 import { useToast } from '../../contexts/ToastContext';
 import { formatBnDateTime, toBanglaDigits } from '../../lib/bn';
+import { renderMathInlineHtml } from '../../lib/richText';
 import { examService, type ExamSummary } from '../../services/examService';
 import { questionBankService } from '../../services/questionBankService';
 import type {
@@ -1083,15 +1084,23 @@ export function TakeLiveExamPage() {
               </div>
             </div>
 
-            <h2 className="text-xl sm:text-2xl font-bold text-[#F5EFE2] leading-snug">
-              {currentQuestion.prompt}
-            </h2>
+            <h2
+              className="text-xl sm:text-2xl font-bold text-[#F5EFE2] leading-snug"
+              dangerouslySetInnerHTML={{ __html: renderMathInlineHtml(currentQuestion.prompt) }}
+            />
 
-            {currentQuestion.equationLatex && (
-              <p className="rounded-lg border border-[#D4A853]/20 bg-[#0A0D12] px-4 py-2 font-mono text-sm text-[#EAC779]">
-                {currentQuestion.equationLatex}
-              </p>
-            )}
+            {currentQuestion.equationLatex &&
+              !(
+                currentQuestion.equationLatex.includes('=>') ||
+                currentQuestion.equationLatex.includes('= ?')
+              ) && (
+                <p
+                  className="rounded-lg border border-[#D4A853]/20 bg-[#0A0D12] px-4 py-2 text-sm text-[#EAC779]"
+                  dangerouslySetInnerHTML={{
+                    __html: renderMathInlineHtml(currentQuestion.equationLatex),
+                  }}
+                />
+              )}
 
             <div className="space-y-3 pt-1">
               {currentQuestion.options.map((opt) => {
@@ -1121,7 +1130,10 @@ export function TakeLiveExamPage() {
                     >
                       {opt.label}
                     </span>
-                    <span className="text-base font-medium flex-1">{opt.text}</span>
+                    <span
+                      className="text-base font-medium flex-1"
+                      dangerouslySetInnerHTML={{ __html: renderMathInlineHtml(opt.text) }}
+                    />
                     {selected && <Check className="h-5 w-5 text-[#EAC779] shrink-0" />}
                   </button>
                 );
