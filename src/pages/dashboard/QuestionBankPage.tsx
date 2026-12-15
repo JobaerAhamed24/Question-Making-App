@@ -23,6 +23,7 @@ import {
 import { useAuth } from '../../contexts/AuthContext';
 import { useToast } from '../../contexts/ToastContext';
 import { getDifficultyLabelBn, toBanglaDigits } from '../../lib/bn';
+import { renderMathInlineHtml } from '../../lib/richText';
 import { questionBankService } from '../../services/questionBankService';
 import { questionService } from '../../services/questionService';
 import type { Question } from '../../types/domain';
@@ -525,18 +526,27 @@ export function QuestionBankPage({
 
                 {/* উদ্দীপক ও প্রশ্ন */}
                 {q.stimulus && (
-                  <p className="rounded-lg border border-[#D4A853]/20 bg-[#0A0D12] p-3 text-base text-[#E5E0D5] leading-relaxed">
-                    {q.stimulus}
-                  </p>
+                  <p
+                    className="rounded-lg border border-[#D4A853]/20 bg-[#0A0D12] p-3 text-base text-[#E5E0D5] leading-relaxed"
+                    dangerouslySetInnerHTML={{ __html: renderMathInlineHtml(q.stimulus) }}
+                  />
                 )}
 
-                <p className="text-base font-medium text-[#F5EFE2] leading-relaxed">{q.prompt}</p>
+                <p
+                  className="text-base font-medium text-[#F5EFE2] leading-relaxed"
+                  dangerouslySetInnerHTML={{ __html: renderMathInlineHtml(q.prompt) }}
+                />
 
-                {q.equationLatex && (
-                  <p className="font-mono text-sm text-[#EAC779] bg-[#0A0D12] px-3 py-1.5 rounded-lg border border-[#D4A853]/25 inline-block">
-                    {q.equationLatex}
-                  </p>
-                )}
+                {q.equationLatex &&
+                  !(
+                    q.questionTypeCode === 'mcq' &&
+                    (q.equationLatex.includes('=>') || q.equationLatex.includes('= ?'))
+                  ) && (
+                    <p
+                      className="text-sm text-[#EAC779] bg-[#0A0D12] px-3 py-1.5 rounded-lg border border-[#D4A853]/25 inline-block"
+                      dangerouslySetInnerHTML={{ __html: renderMathInlineHtml(q.equationLatex) }}
+                    />
+                  )}
 
                 {q.imageUrl && (
                   <div className="pt-1">
@@ -562,7 +572,7 @@ export function QuestionBankPage({
                         }`}
                       >
                         <span className="font-semibold mr-1.5 text-[#D4A853]">({opt.label})</span>
-                        <span>{opt.text}</span>
+                        <span dangerouslySetInnerHTML={{ __html: renderMathInlineHtml(opt.text) }} />
                       </div>
                     ))}
                   </div>
@@ -813,12 +823,16 @@ export function QuestionDetailPage({ questionId }: { questionId: string }) {
         </div>
 
         {q.stimulus && (
-          <div className="rounded-lg border border-[#D4A853]/20 bg-[#0A0D12] p-4 text-base text-[#E5E0D5] leading-relaxed">
-            {q.stimulus}
-          </div>
+          <div
+            className="rounded-lg border border-[#D4A853]/20 bg-[#0A0D12] p-4 text-base text-[#E5E0D5] leading-relaxed"
+            dangerouslySetInnerHTML={{ __html: renderMathInlineHtml(q.stimulus) }}
+          />
         )}
 
-        <h1 className="text-lg font-semibold text-[#F5EFE2] leading-relaxed">{q.prompt}</h1>
+        <h1
+          className="text-lg font-semibold text-[#F5EFE2] leading-relaxed"
+          dangerouslySetInnerHTML={{ __html: renderMathInlineHtml(q.prompt) }}
+        />
 
         {q.imageUrl && (
           <img
@@ -840,7 +854,8 @@ export function QuestionDetailPage({ questionId }: { questionId: string }) {
                     : 'border-[#D4A853]/20 bg-[#0A0D12] text-[#E5E0D5]'
                 }`}
               >
-                ({opt.label}) {opt.text}
+                ({opt.label}){' '}
+                <span dangerouslySetInnerHTML={{ __html: renderMathInlineHtml(opt.text) }} />
               </div>
             ))}
           </div>
@@ -852,11 +867,14 @@ export function QuestionDetailPage({ questionId }: { questionId: string }) {
               <div key={sp.id} className="rounded-lg border border-[#D4A853]/20 bg-[#0A0D12] p-3 text-base space-y-1">
                 <div className="flex justify-between font-medium text-[#F5EFE2]">
                   <span>
-                    {sp.label}) {sp.prompt}
+                    {sp.label}){' '}
+                    <span dangerouslySetInnerHTML={{ __html: renderMathInlineHtml(sp.prompt) }} />
                   </span>
                   <span className="text-sm text-[#D4A853]">[{toBanglaDigits(sp.marks)}]</span>
                 </div>
-                <p className="text-sm text-emerald-300">উত্তর: {sp.answer}</p>
+                <p className="text-sm text-emerald-300">
+                  উত্তর: <span dangerouslySetInnerHTML={{ __html: renderMathInlineHtml(sp.answer) }} />
+                </p>
               </div>
             ))}
           </div>
@@ -866,13 +884,15 @@ export function QuestionDetailPage({ questionId }: { questionId: string }) {
           {q.correctAnswerText && (
             <p className="text-emerald-200">
               <span className="font-semibold">উত্তর: </span>
-              {q.correctAnswerText}
+              <span
+                dangerouslySetInnerHTML={{ __html: renderMathInlineHtml(q.correctAnswerText) }}
+              />
             </p>
           )}
           {q.explanation && (
             <p className="text-[#C2C8D3] leading-relaxed">
               <span className="font-semibold text-[#EAC779]">ব্যাখ্যা: </span>
-              {q.explanation}
+              <span dangerouslySetInnerHTML={{ __html: renderMathInlineHtml(q.explanation) }} />
             </p>
           )}
         </div>

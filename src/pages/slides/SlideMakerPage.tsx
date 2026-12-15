@@ -25,6 +25,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { useToast } from '../../contexts/ToastContext';
 import { toBanglaDigits } from '../../lib/bn';
 import { exportSlidesToPdf } from '../../lib/pdfExport';
+import { renderMathInlineHtml } from '../../lib/richText';
 import { questionBankService } from '../../services/questionBankService';
 import {
   createDefaultDeckConfig,
@@ -222,7 +223,10 @@ function SlideCanvasView({
             </div>
 
             {slide.prompt && (
-              <p className={`font-bold leading-snug ${scalePromptClass}`}>{slide.prompt}</p>
+              <p
+                className={`font-bold leading-snug ${scalePromptClass}`}
+                dangerouslySetInnerHTML={{ __html: renderMathInlineHtml(slide.prompt) }}
+              />
             )}
           </div>
 
@@ -275,9 +279,10 @@ function SlideCanvasView({
                     >
                       {opt.label}
                     </span>
-                    <span className={`font-medium leading-snug ${scaleOptionClass} flex-1 min-w-0`}>
-                      {opt.text}
-                    </span>
+                    <span
+                      className={`font-medium leading-snug ${scaleOptionClass} flex-1 min-w-0`}
+                      dangerouslySetInnerHTML={{ __html: renderMathInlineHtml(opt.text) }}
+                    />
                     {highlight && !compact && (
                       <Check
                         className="h-4 w-4 shrink-0"
@@ -304,7 +309,10 @@ function SlideCanvasView({
               <span className="font-bold" style={{ color: config.customAccentColor }}>
                 ব্যাখ্যা:{' '}
               </span>
-              <span className="opacity-95">{slide.explanation}</span>
+              <span
+                className="opacity-95"
+                dangerouslySetInnerHTML={{ __html: renderMathInlineHtml(slide.explanation) }}
+              />
             </div>
           )}
         </div>

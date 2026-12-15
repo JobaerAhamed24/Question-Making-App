@@ -933,6 +933,52 @@ html.light[data-theme-preset="apex-academy"] .obsidian-card-interactive .bg-\[\#
   text-wrap: balance;
 }
 
+/* Textbook-grade inline mathematical fractions, variables, and exponents */
+.math-frac {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  vertical-align: middle;
+  line-height: 1.08;
+  margin: -0.15em 0.16em;
+  font-size: 0.86em;
+  font-family: "Times New Roman", "Noto Serif Bengali", "Noto Sans Bengali", Georgia, serif;
+}
+
+.math-frac-num {
+  display: block;
+  padding: 0 0.24em 0.12em;
+  border-bottom: 1.25px solid currentColor;
+  text-align: center;
+}
+
+.math-frac-den {
+  display: block;
+  padding: 0.18em 0.24em 0;
+  text-align: center;
+}
+
+.math-var {
+  font-style: italic;
+  font-family: "Times New Roman", Georgia, serif;
+  padding-right: 0.03em;
+}
+
+.math-sup,
+sup {
+  font-size: 0.72em;
+  line-height: 0;
+  vertical-align: super;
+}
+
+.math-sub,
+sub {
+  font-size: 0.72em;
+  line-height: 0;
+  vertical-align: sub;
+}
+
 @media screen and (max-width: 639px) {
   .print-paper-sheet {
     padding: 14px !important;

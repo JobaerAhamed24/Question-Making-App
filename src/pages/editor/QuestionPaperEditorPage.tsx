@@ -1405,20 +1405,24 @@ export function QuestionPaperEditorPage() {
                                 )}
                               </div>
 
-                              {/* Math Equation */}
-                              {q.equationLatex && (
-                                <InlineEditableHtml
-                                  as="div"
-                                  html={q.equationLatex}
-                                  onChange={(nextHtml) =>
-                                    updateItem(item.id, (it) => ({
-                                      ...it,
-                                      snapshot: { ...it.snapshot, equationLatex: nextHtml },
-                                    }))
-                                  }
-                                  className="mt-1 font-mono text-[0.88em] bg-slate-100 px-2 py-0.5 rounded inline-block"
-                                />
-                              )}
+                              {/* Math Equation (shown only when distinct mathematical formula exists) */}
+                              {q.equationLatex &&
+                                !(
+                                  q.questionTypeCode === 'mcq' &&
+                                  (q.equationLatex.includes('=>') || q.equationLatex.includes('= ?'))
+                                ) && (
+                                  <InlineEditableHtml
+                                    as="div"
+                                    html={q.equationLatex}
+                                    onChange={(nextHtml) =>
+                                      updateItem(item.id, (it) => ({
+                                        ...it,
+                                        snapshot: { ...it.snapshot, equationLatex: nextHtml },
+                                      }))
+                                    }
+                                    className="mt-1 pl-1 text-[0.95em] text-slate-800"
+                                  />
+                                )}
 
                               {/* Question Image */}
                               {q.imageUrl && (

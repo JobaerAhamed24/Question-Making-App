@@ -17,7 +17,7 @@ import {
 } from 'lucide-react';
 import { toBanglaDigits } from '../../lib/bn';
 import { parseBulkQuestionsText } from '../../lib/bulkQuestionParser';
-import { sanitizeInlineHtml, stripHtmlToText } from '../../lib/richText';
+import { renderMathInlineHtml, stripHtmlToText } from '../../lib/richText';
 import type { QuestionPaper, QuestionPaperItem } from '../../types/domain';
 
 interface ClassroomSmartboardModalProps {
@@ -31,8 +31,15 @@ interface ClassroomSmartboardModalProps {
 type BoardTheme = 'chalk' | 'navy' | 'white';
 type ViewDeviceMode = 'desktop' | 'tab' | 'mobile';
 type OptionColumnsMode = 'auto' | 1 | 2;
+type SmartboardLayoutMode = 'compact' | 'classic';
 
 interface SlideAppearanceSettings {
+  layoutMode: SmartboardLayoutMode;
+  showHeaderInfo: boolean;
+  boxMarginTopPx: number;
+  boxPaddingTopPx: number;
+  boxPaddingBottomPx: number;
+  boxPaddingXPx: number;
   questionFontSize: number;
   questionWidthPct: number;
   questionMinHeightPx: number;
@@ -47,6 +54,12 @@ interface SlideAppearanceSettings {
 }
 
 const DEFAULT_APPEARANCE: SlideAppearanceSettings = {
+  layoutMode: 'compact',
+  showHeaderInfo: false,
+  boxMarginTopPx: 8,
+  boxPaddingTopPx: 14,
+  boxPaddingBottomPx: 24,
+  boxPaddingXPx: 22,
   questionFontSize: 24,
   questionWidthPct: 100,
   questionMinHeightPx: 0,
@@ -56,7 +69,7 @@ const DEFAULT_APPEARANCE: SlideAppearanceSettings = {
   optionColumns: 'auto',
   optionBgColor: '',
   boxWidthPx: 880,
-  boxMinHeightPx: 360,
+  boxMinHeightPx: 480,
   boxBgColor: '',
 };
 
@@ -231,6 +244,32 @@ export function SmartboardOverlay({
     setAppearance((prev) => ({ ...prev, [key]: val }));
   };
 
+  const applyLayoutPreset = (mode: SmartboardLayoutMode) => {
+    if (mode === 'classic') {
+      setAppearance((prev) => ({
+        ...prev,
+        layoutMode: 'classic',
+        showHeaderInfo: true,
+        boxMarginTopPx: 0,
+        boxPaddingTopPx: 28,
+        boxPaddingBottomPx: 28,
+        boxPaddingXPx: 28,
+        boxMinHeightPx: 360,
+      }));
+    } else {
+      setAppearance((prev) => ({
+        ...prev,
+        layoutMode: 'compact',
+        showHeaderInfo: false,
+        boxMarginTopPx: 8,
+        boxPaddingTopPx: 14,
+        boxPaddingBottomPx: 24,
+        boxPaddingXPx: 22,
+        boxMinHeightPx: 480,
+      }));
+    }
+  };
+
   const stepFontSizes = (delta: number) => {
     setAppearance((prev) => ({
       ...prev,
@@ -289,26 +328,32 @@ export function SmartboardOverlay({
   return (
     <div className={`fixed inset-0 z-50 flex flex-col font-bangla ${themeBg} no-print`}>
       {/* Top Smartboard Control Bar */}
-      <header className="flex flex-wrap items-center justify-between gap-2.5 border-b border-current/15 px-4 py-2.5">
-        <div className="flex items-center gap-2.5 min-w-0">
-          <MonitorPlay className="h-5 w-5 text-[#00A859] shrink-0" />
-          <div className="min-w-0">
-            <p className="font-bold text-sm sm:text-base truncate">
-              {stripHtmlToText(paper.schoolName)}
-            </p>
-            <p className="text-xs opacity-75 truncate tabular-nums">
-              {activeSource === 'temp'
-                ? `অস্থায়ী পেস্ট MCQ (প্রশ্নপত্রে যুক্ত নয়) · প্রশ্ন ${toBanglaDigits(
-                    items.length ? safeIdx + 1 : 0
-                  )} / ${toBanglaDigits(items.length)}`
-                : `${stripHtmlToText(classNameLabel)} · ${stripHtmlToText(subjectLabel)} · প্রশ্ন ${toBanglaDigits(
-                    items.length ? safeIdx + 1 : 0
-                  )} / ${toBanglaDigits(items.length)}`}
-            </p>
+      <header
+        className={`flex flex-wrap items-center gap-1.5 sm:gap-2 border-b border-current/15 ${
+          appearance.showHeaderInfo ? 'justify-between px-4 py-2.5' : 'justify-center px-3 py-1.5'
+        }`}
+      >
+        {appearance.showHeaderInfo && (
+          <div className="flex items-center gap-2.5 min-w-0">
+            <MonitorPlay className="h-5 w-5 text-[#00A859] shrink-0" />
+            <div className="min-w-0">
+              <p className="font-bold text-sm sm:text-base truncate">
+                {stripHtmlToText(paper.schoolName)}
+              </p>
+              <p className="text-xs opacity-75 truncate tabular-nums">
+                {activeSource === 'temp'
+                  ? `অস্থায়ী পেস্ট MCQ (প্রশ্নপত্রে যুক্ত নয়) · প্রশ্ন ${toBanglaDigits(
+                      items.length ? safeIdx + 1 : 0
+                    )} / ${toBanglaDigits(items.length)}`
+                  : `${stripHtmlToText(classNameLabel)} · ${stripHtmlToText(subjectLabel)} · প্রশ্ন ${toBanglaDigits(
+                      items.length ? safeIdx + 1 : 0
+                    )} / ${toBanglaDigits(items.length)}`}
+              </p>
+            </div>
           </div>
-        </div>
+        )}
 
-        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+        <div className="flex flex-wrap items-center justify-center gap-1.5 sm:gap-2">
           {/* Source Switcher when temporary pasted MCQs exist */}
           {tempItems.length > 0 && (
             <div className="inline-flex rounded-lg border border-current/20 p-0.5 text-xs">
@@ -424,6 +469,35 @@ export function SmartboardOverlay({
             A+
           </button>
 
+          {/* Layout Mode Quick Switch (স্পেস ছাড়া / আগের মতো) */}
+          <div
+            className="inline-flex rounded-lg border border-current/20 p-0.5 text-xs"
+            title="স্লাইড বিন্যাস পরিবর্তন"
+          >
+            <button
+              type="button"
+              onClick={() => applyLayoutPreset('compact')}
+              className={`rounded-md px-2 py-1 font-semibold whitespace-nowrap cursor-pointer ${
+                appearance.layoutMode === 'compact'
+                  ? 'bg-[#00A859] text-white'
+                  : 'opacity-75 hover:opacity-100'
+              }`}
+            >
+              স্পেস ছাড়া
+            </button>
+            <button
+              type="button"
+              onClick={() => applyLayoutPreset('classic')}
+              className={`rounded-md px-2 py-1 font-semibold whitespace-nowrap cursor-pointer ${
+                appearance.layoutMode === 'classic'
+                  ? 'bg-[#00A859] text-white'
+                  : 'opacity-75 hover:opacity-100'
+              }`}
+            >
+              আগের মতো
+            </button>
+          </div>
+
           {/* Live Sliders & Color Settings Toggle */}
           <button
             type="button"
@@ -460,9 +534,13 @@ export function SmartboardOverlay({
       {/* Main Content Area: Stage + Optional Live Customization Panel */}
       <div className="flex-1 min-h-0 flex overflow-hidden relative">
         {/* Slide Canvas */}
-        <div className="flex-1 overflow-y-auto flex items-center justify-center px-3 sm:px-6 py-6">
+        <div
+          className={`flex-1 overflow-y-auto flex justify-center px-3 sm:px-5 ${
+            appearance.layoutMode === 'classic' ? 'items-center py-6' : 'items-start pt-0 pb-3'
+          }`}
+        >
           {!current ? (
-            <div className="text-center space-y-4">
+            <div className="text-center space-y-4 py-12">
               <p className="text-lg opacity-80">কোনো প্রশ্ন পাওয়া যায়নি।</p>
               <button
                 type="button"
@@ -475,12 +553,17 @@ export function SmartboardOverlay({
             </div>
           ) : (
             <div
-              className={`w-full rounded-2xl border p-5 sm:p-7 flex flex-col justify-center gap-5 transition-[max-width] duration-150 ${
-                hasCustomBoxBg ? '' : defaultBoxSurface
-              }`}
+              className={`w-full rounded-2xl border flex flex-col gap-3.5 transition-[max-width] duration-150 ${
+                appearance.layoutMode === 'classic' ? 'justify-center' : 'justify-start'
+              } ${hasCustomBoxBg ? '' : defaultBoxSurface}`}
               style={{
                 maxWidth: `${effectiveBoxWidthPx}px`,
                 minHeight: `${appearance.boxMinHeightPx}px`,
+                marginTop: `${appearance.boxMarginTopPx}px`,
+                paddingTop: `${appearance.boxPaddingTopPx}px`,
+                paddingBottom: `${appearance.boxPaddingBottomPx}px`,
+                paddingLeft: `${appearance.boxPaddingXPx}px`,
+                paddingRight: `${appearance.boxPaddingXPx}px`,
                 ...(hasCustomBoxBg
                   ? {
                       backgroundColor: appearance.boxBgColor,
@@ -501,7 +584,7 @@ export function SmartboardOverlay({
                     width: `${appearance.questionWidthPct}%`,
                   }}
                   dangerouslySetInnerHTML={{
-                    __html: sanitizeInlineHtml(current.snapshot.stimulus),
+                    __html: renderMathInlineHtml(current.snapshot.stimulus),
                   }}
                 />
               )}
@@ -526,7 +609,7 @@ export function SmartboardOverlay({
                 <div
                   className="whitespace-pre-line min-w-0 break-words"
                   dangerouslySetInnerHTML={{
-                    __html: sanitizeInlineHtml(current.snapshot.prompt),
+                    __html: renderMathInlineHtml(current.snapshot.prompt),
                   }}
                 />
               </div>
@@ -587,7 +670,7 @@ export function SmartboardOverlay({
                         <span
                           className="min-w-0 break-words leading-snug"
                           dangerouslySetInnerHTML={{
-                            __html: sanitizeInlineHtml(opt.text),
+                            __html: renderMathInlineHtml(opt.text),
                           }}
                         />
                       </div>
@@ -601,9 +684,13 @@ export function SmartboardOverlay({
                 (!current.snapshot.options || current.snapshot.options.length === 0) &&
                 current.snapshot.correctAnswerText && (
                   <div className="rounded-xl border border-[#00A859]/50 bg-[#00A859]/15 px-4 py-3 text-base">
-                    <p className="font-bold text-[#00C86B]">
-                      উত্তর: {stripHtmlToText(current.snapshot.correctAnswerText)}
-                    </p>
+                    <span className="font-bold text-[#00C86B]">উত্তর: </span>
+                    <span
+                      className="font-bold text-[#00C86B]"
+                      dangerouslySetInnerHTML={{
+                        __html: renderMathInlineHtml(current.snapshot.correctAnswerText),
+                      }}
+                    />
                   </div>
                 )}
 
@@ -614,7 +701,7 @@ export function SmartboardOverlay({
                   <span
                     className="whitespace-pre-line"
                     dangerouslySetInnerHTML={{
-                      __html: sanitizeInlineHtml(current.snapshot.explanation),
+                      __html: renderMathInlineHtml(current.snapshot.explanation),
                     }}
                   />
                 </div>
@@ -654,8 +741,125 @@ export function SmartboardOverlay({
               </div>
             </div>
 
-            {/* 1. Background Box Controls */}
+            {/* 0. Layout, Top Margin & Padding Controls */}
             <section className="space-y-3">
+              <p className="text-xs font-bold text-[#00A859]">মার্জিন, প্যাডিং ও বিন্যাস</p>
+
+              <div className="grid grid-cols-2 gap-1 rounded-lg border border-current/20 p-0.5 text-xs">
+                <button
+                  type="button"
+                  onClick={() => applyLayoutPreset('compact')}
+                  className={`rounded-md py-1.5 font-semibold cursor-pointer ${
+                    appearance.layoutMode === 'compact'
+                      ? 'bg-[#00A859] text-white'
+                      : 'opacity-75 hover:opacity-100'
+                  }`}
+                >
+                  স্পেস ছাড়া (উপর থেকে)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => applyLayoutPreset('classic')}
+                  className={`rounded-md py-1.5 font-semibold cursor-pointer ${
+                    appearance.layoutMode === 'classic'
+                      ? 'bg-[#00A859] text-white'
+                      : 'opacity-75 hover:opacity-100'
+                  }`}
+                >
+                  আগের মতো (মাঝখানে)
+                </button>
+              </div>
+
+              <div className="flex items-center justify-between text-xs">
+                <span>উপরের শিরোনাম বার</span>
+                <button
+                  type="button"
+                  onClick={() => updateAppearance('showHeaderInfo', !appearance.showHeaderInfo)}
+                  className={`rounded-md border px-2.5 py-1 text-[11px] font-semibold cursor-pointer ${
+                    appearance.showHeaderInfo
+                      ? 'border-[#00A859] bg-[#00A859] text-white'
+                      : 'border-current/25 opacity-80 hover:opacity-100'
+                  }`}
+                >
+                  {appearance.showHeaderInfo ? 'দেখানো হচ্ছে' : 'লুকানো'}
+                </button>
+              </div>
+
+              <label className="block space-y-1">
+                <div className="flex justify-between text-xs">
+                  <span>উপর থেকে মার্জিন (বক্সের বাইরে)</span>
+                  <span className="tabular-nums opacity-80">
+                    {toBanglaDigits(appearance.boxMarginTopPx)} px
+                  </span>
+                </div>
+                <input
+                  type="range"
+                  min={0}
+                  max={220}
+                  step={2}
+                  value={appearance.boxMarginTopPx}
+                  onChange={(e) => updateAppearance('boxMarginTopPx', Number(e.target.value))}
+                  className="w-full accent-[#00A859] cursor-pointer"
+                />
+              </label>
+
+              <label className="block space-y-1">
+                <div className="flex justify-between text-xs">
+                  <span>ভেতরের উপরের প্যাডিং</span>
+                  <span className="tabular-nums opacity-80">
+                    {toBanglaDigits(appearance.boxPaddingTopPx)} px
+                  </span>
+                </div>
+                <input
+                  type="range"
+                  min={4}
+                  max={140}
+                  step={2}
+                  value={appearance.boxPaddingTopPx}
+                  onChange={(e) => updateAppearance('boxPaddingTopPx', Number(e.target.value))}
+                  className="w-full accent-[#00A859] cursor-pointer"
+                />
+              </label>
+
+              <label className="block space-y-1">
+                <div className="flex justify-between text-xs">
+                  <span>ভেতরের নিচের প্যাডিং (পেন স্পেস)</span>
+                  <span className="tabular-nums opacity-80">
+                    {toBanglaDigits(appearance.boxPaddingBottomPx)} px
+                  </span>
+                </div>
+                <input
+                  type="range"
+                  min={8}
+                  max={180}
+                  step={4}
+                  value={appearance.boxPaddingBottomPx}
+                  onChange={(e) => updateAppearance('boxPaddingBottomPx', Number(e.target.value))}
+                  className="w-full accent-[#00A859] cursor-pointer"
+                />
+              </label>
+
+              <label className="block space-y-1">
+                <div className="flex justify-between text-xs">
+                  <span>দুই পাশের প্যাডিং</span>
+                  <span className="tabular-nums opacity-80">
+                    {toBanglaDigits(appearance.boxPaddingXPx)} px
+                  </span>
+                </div>
+                <input
+                  type="range"
+                  min={8}
+                  max={64}
+                  step={2}
+                  value={appearance.boxPaddingXPx}
+                  onChange={(e) => updateAppearance('boxPaddingXPx', Number(e.target.value))}
+                  className="w-full accent-[#00A859] cursor-pointer"
+                />
+              </label>
+            </section>
+
+            {/* 1. Background Box Controls */}
+            <section className="space-y-3 border-t border-current/15 pt-3">
               <p className="text-xs font-bold text-[#00A859]">ব্যাকগ্রাউন্ড বক্স</p>
 
               <label className="block space-y-1">
@@ -688,8 +892,8 @@ export function SmartboardOverlay({
                 </div>
                 <input
                   type="range"
-                  min={200}
-                  max={760}
+                  min={240}
+                  max={820}
                   step={10}
                   value={appearance.boxMinHeightPx}
                   onChange={(e) => updateAppearance('boxMinHeightPx', Number(e.target.value))}
@@ -924,7 +1128,7 @@ export function SmartboardOverlay({
       </div>
 
       {/* Bottom Navigation Controls */}
-      <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-current/15 px-5 py-3">
+      <footer className="flex flex-wrap items-center justify-between gap-2.5 border-t border-current/15 px-5 py-2.5">
         <button
           type="button"
           disabled={safeIdx <= 0}
@@ -940,6 +1144,9 @@ export function SmartboardOverlay({
         </button>
 
         <div className="flex flex-wrap items-center gap-2.5">
+          <span className="text-xs font-semibold opacity-70 tabular-nums px-1">
+            {toBanglaDigits(items.length ? safeIdx + 1 : 0)} / {toBanglaDigits(items.length)}
+          </span>
           <button
             type="button"
             disabled={!current}

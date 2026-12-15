@@ -120,12 +120,27 @@ function loadState(): PlatformExtState {
     const savedExtraQuestions = parsed.extraQuestions ?? defaults.extraQuestions;
     const existingIds = new Set(savedExtraQuestions.map((q) => q.id));
     const missingSeedQuestions = defaults.extraQuestions.filter((q) => !existingIds.has(q.id));
+    const LEGACY_REDUNDANT_MCQ_LATEX = new Set([
+      'a + 1/a = 4 => a^2 + 1/a^2 = ?',
+      's = ut + 1/2 at^2',
+      'R = sqrt(P^2 + P^2 + 2P^2 cos(theta)) = P',
+      '[H+] = 2 × 0.005 = 0.01 M = 10^-2 M',
+      'lim_{x->0} (sin 5x)/(3x)',
+      'eta = (1 - T2/T1) × 100%',
+    ]);
+    const cleanMcqLatex = (qType: string, raw?: string): string | undefined => {
+      if (!raw) return undefined;
+      if (qType === 'mcq' && LEGACY_REDUNDANT_MCQ_LATEX.has(raw.trim())) return undefined;
+      return raw;
+    };
+
     const mergedExtraQuestions = (
       missingSeedQuestions.length > 0
         ? [...savedExtraQuestions, ...missingSeedQuestions]
         : savedExtraQuestions
     ).map((q) => ({
       ...q,
+      equationLatex: cleanMcqLatex(q.questionTypeCode, q.equationLatex),
       classId: normalizeLegacyClassId(q.classId),
       groupId: normalizeLegacyGroupId(q.groupId) ?? null,
       subjectId: normalizeLegacySubjectId(q.subjectId),
@@ -141,6 +156,7 @@ function loadState(): PlatformExtState {
         ...item,
         snapshot: {
           ...item.snapshot,
+          equationLatex: cleanMcqLatex(item.snapshot.questionTypeCode, item.snapshot.equationLatex),
           classId: normalizeLegacyClassId(item.snapshot.classId),
           subjectId: normalizeLegacySubjectId(item.snapshot.subjectId),
           chapterId: normalizeLegacyChapterId(item.snapshot.chapterId),

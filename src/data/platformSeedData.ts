@@ -590,7 +590,6 @@ export const PLATFORM_SEED_QUESTIONS: Question[] = [
     marks: 1,
     status: 'published',
     prompt: 'a + 1/a = 4 হলে, a² + 1/a² এর মান কত?',
-    equationLatex: 'a + 1/a = 4 => a^2 + 1/a^2 = ?',
     options: [
       { id: 'o1', label: 'ক', text: '১২', isCorrect: false },
       { id: 'o2', label: 'খ', text: '১৪', isCorrect: true },
@@ -619,7 +618,6 @@ export const PLATFORM_SEED_QUESTIONS: Question[] = [
     marks: 1,
     status: 'published',
     prompt: 'স্থির অবস্থান থেকে 4 m/s² সুষম ত্বরণে চলমান একটি বস্তু 5 সেকেন্ডে কত দূরত্ব অতিক্রম করবে?',
-    equationLatex: 's = ut + 1/2 at^2',
     options: [
       { id: 'o1', label: 'ক', text: '২০ মিটার', isCorrect: false },
       { id: 'o2', label: 'খ', text: '৪০ মিটার', isCorrect: false },
@@ -860,7 +858,6 @@ export const PLATFORM_SEED_QUESTIONS: Question[] = [
     marks: 1,
     status: 'published',
     prompt: 'If a + 1/a = 4, what is the value of a² + 1/a²?',
-    equationLatex: 'a + 1/a = 4 => a^2 + 1/a^2 = ?',
     options: [
       { id: 'o1', label: 'A', text: '12', isCorrect: false },
       { id: 'o2', label: 'B', text: '14', isCorrect: true },
@@ -939,7 +936,6 @@ export const PLATFORM_SEED_QUESTIONS: Question[] = [
     marks: 1,
     status: 'published',
     prompt: 'Starting from rest, an object moves with a uniform acceleration of 4 m/s². What distance will it travel in 5 seconds?',
-    equationLatex: 's = ut + 1/2 at^2',
     options: [
       { id: 'o1', label: 'A', text: '20 m', isCorrect: false },
       { id: 'o2', label: 'B', text: '40 m', isCorrect: false },
@@ -1062,7 +1058,6 @@ export const PLATFORM_SEED_QUESTIONS: Question[] = [
     marks: 1,
     status: 'published',
     prompt: 'দুটি সমান মানের ভেক্টরের লব্ধির মান যেকোনো একটি ভেক্টরের সমান হলে, তাদের মধ্যবর্তী কোণ কত?',
-    equationLatex: 'R = sqrt(P^2 + P^2 + 2P^2 cos(theta)) = P',
     options: [
       { id: 'o1', label: 'A', text: '60°', isCorrect: false },
       { id: 'o2', label: 'B', text: '90°', isCorrect: false },
@@ -1092,7 +1087,6 @@ export const PLATFORM_SEED_QUESTIONS: Question[] = [
     marks: 1,
     status: 'published',
     prompt: '0.005 M H₂SO₄ দ্রবণের pH মান কত?',
-    equationLatex: '[H+] = 2 × 0.005 = 0.01 M = 10^-2 M',
     options: [
       { id: 'o1', label: 'A', text: '1.0', isCorrect: false },
       { id: 'o2', label: 'B', text: '2.0', isCorrect: true },
@@ -1122,7 +1116,6 @@ export const PLATFORM_SEED_QUESTIONS: Question[] = [
     marks: 1,
     status: 'published',
     prompt: 'lim(x → 0) (sin 5x) / (3x) এর মান কত?',
-    equationLatex: 'lim_{x->0} (sin 5x)/(3x)',
     options: [
       { id: 'o1', label: 'A', text: '3/5', isCorrect: false },
       { id: 'o2', label: 'B', text: '5/3', isCorrect: true },
@@ -1205,7 +1198,6 @@ export const PLATFORM_SEED_QUESTIONS: Question[] = [
     marks: 2,
     status: 'published',
     prompt: 'একটি কার্নো ইঞ্জিন 227°C ও 127°C তাপমাত্রার মধ্যে কাজ করলে এর কর্মদক্ষতা কত শতাংশ?',
-    equationLatex: 'eta = (1 - T2/T1) × 100%',
     options: [
       { id: 'o1', label: 'A', text: '20%', isCorrect: true },
       { id: 'o2', label: 'B', text: '25%', isCorrect: false },
