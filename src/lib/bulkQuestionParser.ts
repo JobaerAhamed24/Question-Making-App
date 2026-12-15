@@ -1,3 +1,4 @@
+import { normalizeLatexMathText } from './richText';
 import type {
   CreativeSubPart,
   QuestionDifficulty,
@@ -235,7 +236,7 @@ export function parseBulkExplanationsText(rawText: string): {
   const sequential: string[] = [];
 
   for (const block of blocks) {
-    const cleanBlock = block
+    const cleanBlock = normalizeLatexMathText(block, true)
       .replace(/^(?:ব্যাখ্যা|বিবরণ|সমাধান|নোট|Explanation|Note|Sol(?:ution)?)\s*[:：\-–]\s*/iu, '')
       .trim();
     const { sourceNumber, cleaned } = stripSourceQuestionNumber(cleanBlock);
@@ -360,15 +361,24 @@ function splitIntoQuestionBlocks(bodyText: string): string[] {
 
   const numberedLineCount = lines.filter((l) => questionStartRegex.test(l)).length;
 
+  const isLeadingStimulusLine = (l: string) =>
+    /^(?:নিচের\s+(?:উদ্দীপক|তথ্য|অনুচ্ছেদ|চিত্র)|উদ্দীপক\s*[:：\-–]|Stem\s*[:：\-–]|Passage\s*[:：\-–]|Read\s+the\s+following|\[চিত্র\s*[:：]|\[Figure\s*[:：])/iu.test(
+      l.trim()
+    );
+
   if (numberedLineCount >= 2) {
     const blocks: string[] = [];
     let current: string[] = [];
     for (const line of lines) {
       if (questionStartRegex.test(line)) {
+        const carriedStem: string[] = [];
+        while (current.length > 0 && isLeadingStimulusLine(current[current.length - 1])) {
+          carriedStem.unshift(current.pop()!);
+        }
         if (current.length > 0) {
           blocks.push(current.join('\n').trim());
         }
-        current = [line];
+        current = [...carriedStem, line];
       } else if (line.trim() || current.length > 0) {
         current.push(line);
       }
@@ -472,7 +482,7 @@ function parseSingleQuestionBlock(
       const ansPayload = ansMatch[1].trim();
       if (ansPayload) {
         const inlineExp = ansPayload.match(
-          /^(.*?)\s*(?:[|;]|(?:\(\s*)?(?:ব্যাখ্যা|বিবরণ|সমাধান|নোট|Explanation|Note|Sol(?:ution)?)\s*[:：\-–])\s*(.*)$/iu
+          /^(.*?)\s*(?:[|;]\s*)?(?:\(\s*)?(?:ব্যাখ্যা|বিবরণ|সমাধান|নোট|Explanation|Note|Sol(?:ution)?)\s*[:：\-–]\s*(.*)$/iu
         );
         if (inlineExp) {
           ansHint = inlineExp[1].trim();
@@ -548,6 +558,23 @@ function parseSingleQuestionBlock(
     bodyLines.push(line);
   }
 
+  const numStartRe =
+    /^(?:(?:প্রশ্ন\s*(?:নং)?|Question|Ques\.?|Q\.?)\s*[-:.#]?\s*)?(?:[\[(]?[০-৯0-9]{1,5}[\])]|[০-৯0-9]{1,5}\s*[.):।-])(?![০-৯0-9])\s*\S/iu;
+  if (bodyLines.length > 1 && !numStartRe.test(bodyLines[0])) {
+    const qLineIdx = bodyLines.findIndex((l, i) => i > 0 && numStartRe.test(l));
+    if (qLineIdx > 0) {
+      const stemPrefix = bodyLines
+        .slice(0, qLineIdx)
+        .filter((l) => !/^নিচের\s+উদ্দীপকের\s+আলোকে\s+[০-৯0-9]+\s*নং\s+প্রশ্নের\s+উত্তর\s+দাও\s*[:：]?$/iu.test(l))
+        .join('\n')
+        .trim();
+      if (stemPrefix) {
+        explicitStimulus = explicitStimulus ? `${explicitStimulus}\n${stemPrefix}` : stemPrefix;
+      }
+      bodyLines.splice(0, qLineIdx);
+    }
+  }
+
   let promptRaw = bodyLines.join('\n').trim();
   const { sourceNumber, cleaned: cleanedPrompt } = stripSourceQuestionNumber(promptRaw);
   promptRaw = cleanedPrompt;
@@ -573,12 +600,17 @@ function parseSingleQuestionBlock(
 
   // Determine questionTypeCode
   let questionTypeCode: QuestionTypeCode;
+  const looksLikeCqSubparts =
+    standaloneOptionLines.length >= 2 &&
+    !ansHint &&
+    !standaloneOptionLines.some((o) => o.markedCorrect) &&
+    standaloneOptionLines.some((o) =>
+      /\[\s*[০-৯0-9]+\s*\]|\(\s*[০-৯0-9]+\s*\)|[?？]$/.test(o.text)
+    );
   const hasCqSignal =
-    Boolean(explicitStimulus) ||
     defaults.preferredType === 'cq' ||
-    (standaloneOptionLines.length >= 2 &&
-      standaloneOptionLines.some((o) => /\[\s*[০-৯0-9]+\s*\]|\(\s*[০-৯0-9]+\s*\)|[?？]$/.test(o.text)) &&
-      !ansHint);
+    looksLikeCqSubparts ||
+    (Boolean(explicitStimulus) && !ansHint && standaloneOptionLines.length === 0);
 
   if (defaults.preferredType !== 'auto') {
     questionTypeCode = defaults.preferredType;
@@ -672,6 +704,7 @@ function parseSingleQuestionBlock(
       sourceNumber,
       questionTypeCode: 'mcq',
       language,
+      stimulus: explicitStimulus || undefined,
       prompt: promptRaw,
       marks: defaults.defaultMarks || 1,
       difficulty: defaults.difficulty,
@@ -706,7 +739,7 @@ export function parseBulkQuestionsText(
   rawText: string,
   defaults: BulkParseDefaults
 ): BulkParseResult {
-  const trimmed = rawText.trim();
+  const trimmed = normalizeLatexMathText(rawText.trim(), true);
   if (!trimmed) {
     return {
       questions: [],
