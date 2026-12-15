@@ -121,21 +121,10 @@ function RequireAuth({ children }: { children: React.ReactNode }) {
 }
 
 function RequireAdmin({ children }: { children: React.ReactNode }) {
-  const { user, isHydrating, enterQuickAdmin } = useAuth();
-  const [autoActivating, setAutoActivating] = React.useState(false);
-
-  React.useEffect(() => {
-    if (!isHydrating && (!user || user.role !== 'admin') && !autoActivating) {
-      setAutoActivating(true);
-      enterQuickAdmin()
-        .catch(() => undefined)
-        .finally(() => setAutoActivating(false));
-    }
-  }, [isHydrating, user, autoActivating, enterQuickAdmin]);
-
-  if (isHydrating || autoActivating || !user || user.role !== 'admin') {
-    return <SessionLoadingScreen />;
-  }
+  const { user, isHydrating } = useAuth();
+  if (isHydrating) return <SessionLoadingScreen />;
+  if (!user) return <Navigate to="/login" replace />;
+  if (user.role !== 'admin') return <Navigate to="/dashboard" replace />;
   return <>{children}</>;
 }
 

@@ -343,7 +343,7 @@ export function PdfGeminiImportPanel({
   nextSerialNumber: number;
   onCommitQuestions: (
     items: Array<Omit<Question, 'id' | 'createdAt' | 'updatedAt'>>
-  ) => number;
+  ) => number | Promise<number>;
 }) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const abortRef = useRef<AbortController | null>(null);
@@ -368,6 +368,7 @@ export function PdfGeminiImportPanel({
     startSerial: number;
     endSerial: number;
   } | null>(null);
+  const [savingPreview, setSavingPreview] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const handleSelectFile = (file?: File | null) => {
@@ -440,7 +441,7 @@ export function PdfGeminiImportPanel({
       const decoder = new TextDecoder();
       let buffer = '';
 
-      const handleEventBlock = (rawBlock: string) => {
+      const handleEventBlock = async (rawBlock: string) => {
         const lines = rawBlock.split('\n');
         let eventName = 'message';
         const dataLines: string[] = [];
@@ -477,7 +478,7 @@ export function PdfGeminiImportPanel({
 
           if (autoSaveDirect && batchQuestions.length > 0) {
             const payloads = buildPayloadsFromDrafts(batchQuestions, shared, true);
-            const savedCount = onCommitQuestions(payloads);
+            const savedCount = await onCommitQuestions(payloads);
             autoSavedTotal += savedCount;
           }
         } else if (eventName === 'error') {
@@ -493,12 +494,12 @@ export function PdfGeminiImportPanel({
         while (boundaryIdx !== -1) {
           const block = buffer.slice(0, boundaryIdx).trim();
           buffer = buffer.slice(boundaryIdx + 2);
-          if (block) handleEventBlock(block);
+          if (block) await handleEventBlock(block);
           boundaryIdx = buffer.indexOf('\n\n');
         }
       }
       if (buffer.trim()) {
-        handleEventBlock(buffer.trim());
+        await handleEventBlock(buffer.trim());
       }
 
       if (collected.length === 0) {
@@ -525,17 +526,25 @@ export function PdfGeminiImportPanel({
     }
   };
 
-  const handleSavePreviewToDb = () => {
-    if (extractedDrafts.length === 0) return;
+  const handleSavePreviewToDb = async () => {
+    if (extractedDrafts.length === 0 || savingPreview) return;
     const startSerial = nextSerialNumber;
     const payloads = buildPayloadsFromDrafts(extractedDrafts, shared, true);
-    const saved = onCommitQuestions(payloads);
-    setSavedSummary({
-      count: saved,
-      startSerial,
-      endSerial: startSerial + saved - 1,
-    });
-    setExtractedDrafts([]);
+    setSavingPreview(true);
+    setErrorMsg(null);
+    try {
+      const saved = await onCommitQuestions(payloads);
+      setSavedSummary({
+        count: saved,
+        startSerial,
+        endSerial: startSerial + saved - 1,
+      });
+      setExtractedDrafts([]);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Supabase-এ প্রশ্ন সংরক্ষণ করা যায়নি।');
+    } finally {
+      setSavingPreview(false);
+    }
   };
 
   return (
@@ -747,10 +756,10 @@ export function PdfGeminiImportPanel({
               {toBanglaDigits(nextSerialNumber)} থেকে #
               {toBanglaDigits(nextSerialNumber + extractedDrafts.length - 1)})
             </p>
-            <Button type="button" onClick={handleSavePreviewToDb} disabled={analyzing}>
+            <Button type="button" onClick={handleSavePreviewToDb} disabled={analyzing || savingPreview}>
               <Database className="h-4 w-4" />
               <span>
-                সবগুলো ({formatBnNumber(extractedDrafts.length)}টি) ডাটাবেসে সেভ করুন
+                {savingPreview ? 'Supabase-এ সংরক্ষণ হচ্ছে…' : `সবগুলো (${formatBnNumber(extractedDrafts.length)}টি) ডাটাবেসে সেভ করুন`}
               </span>
             </Button>
           </div>
@@ -808,7 +817,7 @@ export function BulkTextPastePanel({
   nextSerialNumber: number;
   onCommitQuestions: (
     items: Array<Omit<Question, 'id' | 'createdAt' | 'updatedAt'>>
-  ) => number;
+  ) => number | Promise<number>;
 }) {
   const [rawText, setRawText] = useState('');
   const [bulkExplanationText, setBulkExplanationText] = useState('');
@@ -824,6 +833,7 @@ export function BulkTextPastePanel({
     endSerial: number;
   } | null>(null);
   const [importing, setImporting] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   const deferredText = useDeferredValue(rawText);
   const deferredExpText = useDeferredValue(bulkExplanationText);
@@ -881,18 +891,20 @@ export function BulkTextPastePanel({
     setRawText(val);
     setExcludedIndices(new Set());
     setExplanationOverrides({});
+    setSaveError(null);
     if (savedBanner) setSavedBanner(null);
   };
 
-  const handleBulkSave = () => {
+  const handleBulkSave = async () => {
     if (activeQuestions.length === 0 || importing) return;
     if (!shared.classId || !shared.effectiveSubject?.id || !shared.effectiveChapterId) return;
 
     setImporting(true);
+    setSaveError(null);
     try {
       const startSerial = nextSerialNumber;
       const payloads = buildPayloadsFromDrafts(activeQuestions, shared, false);
-      const count = onCommitQuestions(payloads);
+      const count = await onCommitQuestions(payloads);
       setSavedBanner({
         count,
         startSerial,
@@ -902,6 +914,8 @@ export function BulkTextPastePanel({
       setBulkExplanationText('');
       setExplanationOverrides({});
       setExcludedIndices(new Set());
+    } catch (err) {
+      setSaveError(err instanceof Error ? err.message : 'Supabase-এ প্রশ্ন সংরক্ষণ করা যায়নি।');
     } finally {
       setImporting(false);
     }
@@ -1103,6 +1117,12 @@ Explanation: 12 × 12 = 144`}
           )}
         </div>
       </div>
+
+      {saveError && (
+        <div role="alert" className="rounded-xl border border-rose-500/40 bg-rose-950/40 p-3.5 text-sm text-rose-200">
+          {saveError}
+        </div>
+      )}
 
       {savedBanner && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-500/45 bg-emerald-950/40 p-4 text-sm text-emerald-200">

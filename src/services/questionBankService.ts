@@ -725,10 +725,10 @@ export const questionBankService = {
     return getNextQuestionSerial(pool);
   },
 
-  adminSaveQuestion(
+  async adminSaveQuestion(
     admin: UserProfile,
     input: Omit<Question, 'id' | 'createdAt' | 'updatedAt'> & { id?: string }
-  ): Question {
+  ): Promise<Question> {
     assertAdmin(admin);
     const now = new Date().toISOString();
     const pool = store.adminSnapshot ? store.adminSnapshot.questions : store.questions;
@@ -743,33 +743,34 @@ export const questionBankService = {
       createdAt: existingItem?.createdAt || now,
       updatedAt: now,
     };
-    if (store.adminSnapshot) {
-      const idx = store.adminSnapshot.questions.findIndex((item) => item.id === q.id);
-      if (idx !== -1) store.adminSnapshot.questions[idx] = q;
-      else store.adminSnapshot.questions.unshift(q);
-    }
-    const qIdx = store.questions.findIndex((item) => item.id === q.id);
-    if (qIdx !== -1) store.questions[qIdx] = q;
-    else store.questions.unshift(q);
-    runWriteThrough(() =>
-      adminService.saveQuestion({ ...input, id: q.id, serialNumber })
-    );
+
+    await adminService.saveQuestion({ ...input, id: q.id, serialNumber });
+
+    const upsertQuestion = (items: Question[]) => {
+      const idx = items.findIndex((item) => item.id === q.id);
+      if (idx !== -1) items[idx] = q;
+      else items.unshift(q);
+    };
+    if (store.adminSnapshot) upsertQuestion(store.adminSnapshot.questions);
+    upsertQuestion(store.questions);
+    notifySync();
     return q;
   },
 
-  adminDeleteQuestion(admin: UserProfile, questionId: string): void {
+  async adminDeleteQuestion(admin: UserProfile, questionId: string): Promise<void> {
     assertAdmin(admin);
+    await adminService.deleteQuestion(questionId);
     if (store.adminSnapshot) {
       store.adminSnapshot.questions = store.adminSnapshot.questions.filter((q) => q.id !== questionId);
     }
     store.questions = store.questions.filter((q) => q.id !== questionId);
-    runWriteThrough(() => adminService.deleteQuestion(questionId));
+    notifySync();
   },
 
-  adminBulkImportQuestions(
+  async adminBulkImportQuestions(
     admin: UserProfile,
     items: Array<Omit<Question, 'id' | 'createdAt' | 'updatedAt'>>
-  ): number {
+  ): Promise<number> {
     assertAdmin(admin);
     const now = new Date().toISOString();
     const pool = store.adminSnapshot ? store.adminSnapshot.questions : store.questions;
@@ -790,14 +791,12 @@ export const questionBankService = {
       };
     });
 
+    await adminService.bulkImportQuestions(created);
+
     const reversedBatch = [...created].reverse();
-    if (store.adminSnapshot) {
-      store.adminSnapshot.questions.unshift(...reversedBatch);
-    }
+    if (store.adminSnapshot) store.adminSnapshot.questions.unshift(...reversedBatch);
     store.questions.unshift(...reversedBatch);
-    runWriteThrough(() =>
-      adminService.bulkImportQuestions(created)
-    );
+    notifySync();
     return created.length;
   },
 

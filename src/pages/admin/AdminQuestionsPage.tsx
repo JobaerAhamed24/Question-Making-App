@@ -257,20 +257,28 @@ export function AdminQuestionsListPage() {
     typeFilter !== 'all' ||
     searchText.trim().length > 0;
 
-  const handleToggleStatus = (q: Question) => {
+  const handleToggleStatus = async (q: Question) => {
     const nextStatus: QuestionStatus = q.status === 'published' ? 'draft' : 'published';
-    questionBankService.adminSaveQuestion(user, {
-      ...q,
-      status: nextStatus,
-    });
-    bumpRevision();
-    pushToast({
-      title: nextStatus === 'published' ? 'প্রশ্ন প্রকাশিত হয়েছে' : 'প্রশ্ন খসড়ায় স্থানান্তরিত হয়েছে',
-      variant: 'info',
-    });
+    try {
+      await questionBankService.adminSaveQuestion(user, {
+        ...q,
+        status: nextStatus,
+      });
+      bumpRevision();
+      pushToast({
+        title: nextStatus === 'published' ? 'প্রশ্ন প্রকাশিত হয়েছে' : 'প্রশ্ন খসড়ায় স্থানান্তরিত হয়েছে',
+        variant: 'info',
+      });
+    } catch (err) {
+      pushToast({
+        title: 'প্রশ্নের অবস্থা পরিবর্তন করা যায়নি',
+        description: err instanceof Error ? err.message : 'Supabase-এ সংরক্ষণ ব্যর্থ হয়েছে।',
+        variant: 'error',
+      });
+    }
   };
 
-  const handleBulkImport = () => {
+  const handleBulkImport = async () => {
     try {
       const parsed = JSON.parse(bulkJson);
       if (!Array.isArray(parsed) || parsed.length === 0) {
@@ -322,7 +330,7 @@ export function AdminQuestionsListPage() {
         throw new Error('কোনো বৈধ প্রশ্ন পাওয়া যায়নি।');
       }
 
-      const count = questionBankService.adminBulkImportQuestions(user, expanded);
+      const count = await questionBankService.adminBulkImportQuestions(user, expanded);
       setBulkOpen(false);
       bumpRevision();
       pushToast({
@@ -656,9 +664,18 @@ export function AdminQuestionsListPage() {
         onClose={() => setDeleteTarget(null)}
         onConfirm={() => {
           if (!deleteTarget) return;
-          questionBankService.adminDeleteQuestion(user, deleteTarget.id);
-          bumpRevision();
-          pushToast({ title: 'প্রশ্ন মুছে ফেলা হয়েছে', variant: 'info' });
+          void questionBankService.adminDeleteQuestion(user, deleteTarget.id)
+            .then(() => {
+              bumpRevision();
+              pushToast({ title: 'প্রশ্ন মুছে ফেলা হয়েছে', variant: 'info' });
+            })
+            .catch((err) => {
+              pushToast({
+                title: 'প্রশ্ন মুছে ফেলা যায়নি',
+                description: err instanceof Error ? err.message : 'Supabase-এ মুছে ফেলা ব্যর্থ হয়েছে।',
+                variant: 'error',
+              });
+            });
         }}
         title="মাস্টার প্রশ্ন মুছে ফেলবেন?"
         message="মাস্টার প্রশ্ন মুছে ফেললে এটি মূল প্রশ্নব্যাংক থেকে সরে যাবে। তবে পূর্বে তৈরি প্রশ্নপত্রের স্ন্যাপশট অক্ষুণ্ণ থাকবে।"
@@ -1486,6 +1503,7 @@ export function AdminQuestionFormPage() {
   const [imageUrl, setImageUrl] = useState(existing?.imageUrl || GEOMETRY_TRIANGLE_SVG);
   const [imageCaption, setImageCaption] = useState(existing?.imageCaption || '');
   const [previewOpen, setPreviewOpen] = useState(false);
+  const [saving, setSaving] = useState(false);
 
   const [bnDraft, setBnDraft] = useState<VersionDraftState>(() =>
     existing && existing.language === 'bn'
@@ -1633,10 +1651,10 @@ export function AdminQuestionFormPage() {
     allQuestionTypes,
   };
 
-  const handleBulkCommitFromTools = (
+  const handleBulkCommitFromTools = async (
     items: Array<Omit<Question, 'id' | 'createdAt' | 'updatedAt'>>
-  ): number => {
-    const imported = questionBankService.adminBulkImportQuestions(user, items);
+  ): Promise<number> => {
+    const imported = await questionBankService.adminBulkImportQuestions(user, items);
     bumpRevision();
     return imported;
   };
@@ -1745,7 +1763,8 @@ export function AdminQuestionFormPage() {
     return `${prefix}${err}`;
   };
 
-  const saveQuestion = (overrideStatus?: QuestionStatus, addAnother = false) => {
+  const saveQuestion = async (overrideStatus?: QuestionStatus, addAnother = false) => {
+    if (saving) return;
     const targetStatus = overrideStatus || status;
 
     if (uploadMode === 'both' && !existing) {
@@ -1759,16 +1778,6 @@ export function AdminQuestionFormPage() {
         pushToast({ title: enErr, variant: 'error' });
         return;
       }
-
-      const pairId = `pair-${Date.now().toString(36)}`;
-      questionBankService.adminSaveQuestion(
-        user,
-        buildPayloadFromDraft('bn', bnDraft, targetStatus, pairId)
-      );
-      questionBankService.adminSaveQuestion(
-        user,
-        buildPayloadFromDraft('en', enDraft, targetStatus, pairId)
-      );
     } else {
       const activeLang: 'bn' | 'en' = uploadMode === 'en' ? 'en' : 'bn';
       const activeDraft = activeLang === 'en' ? enDraft : bnDraft;
@@ -1777,46 +1786,67 @@ export function AdminQuestionFormPage() {
         pushToast({ title: err, variant: 'error' });
         return;
       }
-
-      questionBankService.adminSaveQuestion(
-        user,
-        buildPayloadFromDraft(activeLang, activeDraft, targetStatus, existing?.pairId, existing?.id)
-      );
     }
 
-    bumpRevision();
+    setSaving(true);
+    try {
+      if (uploadMode === 'both' && !existing) {
+        const pairId = `pair-${Date.now().toString(36)}`;
+        await questionBankService.adminBulkImportQuestions(user, [
+          buildPayloadFromDraft('bn', bnDraft, targetStatus, pairId),
+          buildPayloadFromDraft('en', enDraft, targetStatus, pairId),
+        ]);
+      } else {
+        const activeLang: 'bn' | 'en' = uploadMode === 'en' ? 'en' : 'bn';
+        const activeDraft = activeLang === 'en' ? enDraft : bnDraft;
+        await questionBankService.adminSaveQuestion(
+          user,
+          buildPayloadFromDraft(activeLang, activeDraft, targetStatus, existing?.pairId, existing?.id)
+        );
+      }
 
-    if (addAnother && !existing) {
-      setBnDraft(createEmptyVersionDraft('bn', questionTypeCode));
-      setEnDraft(createEmptyVersionDraft('en', questionTypeCode));
-      setImageCaption('');
+      bumpRevision();
+
+      if (addAnother && !existing) {
+        setBnDraft(createEmptyVersionDraft('bn', questionTypeCode));
+        setEnDraft(createEmptyVersionDraft('en', questionTypeCode));
+        setImageCaption('');
+        pushToast({
+          title:
+            uploadMode === 'both'
+              ? 'বাংলা ও English উভয় ভার্সনের প্রশ্ন সংরক্ষিত হয়েছে'
+              : `${activeTypeObj?.nameBn || 'প্রশ্ন'} সংরক্ষিত হয়েছে`,
+          description: 'একই শ্রেণি, বিষয় ও অধ্যায়ে পরবর্তী প্রশ্ন আপলোডের জন্য ফর্ম প্রস্তুত।',
+          variant: 'success',
+        });
+        return;
+      }
+
       pushToast({
-        title:
-          uploadMode === 'both'
-            ? 'বাংলা ও English উভয় ভার্সনের প্রশ্ন সংরক্ষিত হয়েছে'
-            : `${activeTypeObj?.nameBn || 'প্রশ্ন'} সংরক্ষিত হয়েছে`,
-        description: 'একই শ্রেণি, বিষয় ও অধ্যায়ে পরবর্তী প্রশ্ন আপলোডের জন্য ফর্ম প্রস্তুত।',
+        title: existing
+          ? 'প্রশ্ন হালনাগাদ হয়েছে'
+          : uploadMode === 'both'
+          ? 'বাংলা ও English উভয় ভার্সনের প্রশ্ন ডাটাবেসে আপলোড হয়েছে!'
+          : uploadMode === 'en'
+          ? 'English Version প্রশ্ন ডাটাবেসে আপলোড হয়েছে!'
+          : 'বাংলা ভার্সনের প্রশ্ন ডাটাবেসে আপলোড হয়েছে!',
         variant: 'success',
       });
-      return;
+      navigate('/admin/questions');
+    } catch (err) {
+      pushToast({
+        title: 'প্রশ্ন Supabase-এ সংরক্ষণ করা যায়নি',
+        description: err instanceof Error ? err.message : 'ডাটাবেসে লেখার সময় অপ্রত্যাশিত সমস্যা হয়েছে।',
+        variant: 'error',
+      });
+    } finally {
+      setSaving(false);
     }
-
-    pushToast({
-      title: existing
-        ? 'প্রশ্ন হালনাগাদ হয়েছে'
-        : uploadMode === 'both'
-        ? 'বাংলা ও English উভয় ভার্সনের প্রশ্ন ডাটাবেসে আপলোড হয়েছে!'
-        : uploadMode === 'en'
-        ? 'English Version প্রশ্ন ডাটাবেসে আপলোড হয়েছে!'
-        : 'বাংলা ভার্সনের প্রশ্ন ডাটাবেসে আপলোড হয়েছে!',
-      variant: 'success',
-    });
-    navigate('/admin/questions');
   };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    saveQuestion();
+    void saveQuestion();
   };
 
   return (
@@ -2405,17 +2435,17 @@ export function AdminQuestionFormPage() {
               <Button variant="outline" onClick={() => navigate('/admin/questions')}>
                 বাতিল
               </Button>
-              <Button variant="outline" onClick={() => saveQuestion('draft', false)}>
+              <Button variant="outline" onClick={() => saveQuestion('draft', false)} disabled={saving}>
                 <Save className="h-4 w-4" />
                 <span>খসড়া হিসেবে রাখুন</span>
               </Button>
               {!existing && (
-                <Button variant="secondary" onClick={() => saveQuestion(status, true)}>
+                <Button variant="secondary" onClick={() => saveQuestion(status, true)} disabled={saving}>
                   <Plus className="h-4 w-4" />
                   <span>সংরক্ষণ ও আরেকটি যোগ করুন</span>
                 </Button>
               )}
-              <Button type="submit">
+              <Button type="submit" disabled={saving}>
                 <FileCheck2 className="h-4 w-4" />
                 <span>
                   {existing
