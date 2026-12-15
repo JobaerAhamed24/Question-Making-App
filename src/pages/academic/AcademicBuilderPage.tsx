@@ -248,7 +248,8 @@ export function AcademicBuilderPage() {
 
   const formatNum = (n: number) => (isBn ? toBanglaDigits(n) : String(n));
 
-  const getClassLabel = (opt: CombinedClassOption) => (isBn ? opt.labelBn : opt.labelEn);
+  const getClassLabel = (opt?: CombinedClassOption | null) =>
+    opt ? (isBn ? opt.labelBn : opt.labelEn) : isBn ? 'শ্রেণি নির্বাচন করুন' : 'Select a class';
   const getSubjectLabel = (sub: (typeof availableSubjects)[number] | null) =>
     !sub ? '' : isBn ? sub.nameBn : sub.name;
   const getGroupLabel = (grp: (typeof classGroups)[number]) =>
