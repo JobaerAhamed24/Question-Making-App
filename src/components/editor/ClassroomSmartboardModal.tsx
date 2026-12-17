@@ -1,11 +1,16 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import {
   BookOpen,
+  Check,
   ChevronLeft,
   ChevronRight,
   ClipboardPaste,
+  Download,
   Eye,
   EyeOff,
+  FileText,
+  Loader2,
   Monitor,
   MonitorPlay,
   Palette,
@@ -14,14 +19,36 @@ import {
   SlidersHorizontal,
   Smartphone,
   Tablet,
+  Trash2,
   X,
 } from 'lucide-react';
 import { toBanglaDigits } from '../../lib/bn';
 import { parseBulkQuestionsText } from '../../lib/bulkQuestionParser';
 import { renderMathInlineHtml, stripHtmlToText } from '../../lib/richText';
 import type { QuestionPaper, QuestionPaperItem } from '../../types/domain';
+import { SmartboardClassRecorder } from './SmartboardClassRecorder';
 import { SmartboardEpicPenDock } from './SmartboardEpicPenDock';
-import type { EpicPenTool, PenCanvasItem } from './smartboardPenTypes';
+import { SmartboardHandCursor, type HandCursorHandle } from './SmartboardHandCursor';
+import {
+  exportSmartboardDeckToPdf,
+  exportSmartboardDeckToPptx,
+  captureSmartboardSlideCanvas,
+} from './smartboardExport';
+import {
+  DEFAULT_APPEARANCE,
+  type BoardTheme,
+  type EpicPenTool,
+  type PenCanvasItem,
+  type SavedSmartboardWorkspace,
+  type SlideAppearanceSettings,
+  type SmartboardLayoutMode,
+  type ViewDeviceMode,
+} from './smartboardPenTypes';
+import {
+  drawPenCanvasItem,
+  loadSmartboardWorkspace,
+  saveSmartboardWorkspace,
+} from './smartboardStorage';
 
 interface ClassroomSmartboardModalProps {
   paper: QuestionPaper;
@@ -30,55 +57,6 @@ interface ClassroomSmartboardModalProps {
   onClose: () => void;
   onOpenSlides: () => void;
 }
-
-type BoardTheme = 'chalk' | 'navy' | 'white';
-type ViewDeviceMode = 'desktop' | 'tab' | 'mobile';
-type OptionColumnsMode = 'auto' | 1 | 2;
-type SmartboardLayoutMode = 'compact' | 'classic';
-
-interface SlideAppearanceSettings {
-  layoutMode: SmartboardLayoutMode;
-  showHeaderInfo: boolean;
-  boxMarginTopPx: number;
-  boxPaddingTopPx: number;
-  boxPaddingBottomPx: number;
-  boxPaddingXPx: number;
-  questionFontSize: number;
-  questionWidthPct: number;
-  questionMinHeightPx: number;
-  questionTextColor: string;
-  questionBgColor: string;
-  optionFontSize: number;
-  optionWidthPct: number;
-  optionHeightPx: number;
-  optionColumns: OptionColumnsMode;
-  optionBgColor: string;
-  boxWidthPx: number;
-  boxMinHeightPx: number;
-  boxBgColor: string;
-}
-
-const DEFAULT_APPEARANCE: SlideAppearanceSettings = {
-  layoutMode: 'compact',
-  showHeaderInfo: false,
-  boxMarginTopPx: 8,
-  boxPaddingTopPx: 14,
-  boxPaddingBottomPx: 24,
-  boxPaddingXPx: 22,
-  questionFontSize: 24,
-  questionWidthPct: 100,
-  questionMinHeightPx: 0,
-  questionTextColor: '',
-  questionBgColor: '',
-  optionFontSize: 19,
-  optionWidthPct: 100,
-  optionHeightPx: 58,
-  optionColumns: 'auto',
-  optionBgColor: '',
-  boxWidthPx: 880,
-  boxMinHeightPx: 480,
-  boxBgColor: '',
-};
 
 const QUESTION_TEXT_COLOR_SWATCHES = [
   { label: 'সাদা', value: '#FFFFFF' },
@@ -155,18 +133,34 @@ export function SmartboardOverlay({
   onClose,
   onOpenSlides,
 }: ClassroomSmartboardModalProps) {
-  const [idx, setIdx] = useState(0);
+  const workspacePaperKey = paper.id || 'default';
+  const [initialSaved] = useState<SavedSmartboardWorkspace | null>(() =>
+    loadSmartboardWorkspace(workspacePaperKey)
+  );
+
+  const [idx, setIdx] = useState(() => initialSaved?.lastIdx ?? 0);
   const [revealAnswer, setRevealAnswer] = useState(false);
   const [showExp, setShowExp] = useState(false);
-  const [boardTheme, setBoardTheme] = useState<BoardTheme>('chalk');
-  const [viewMode, setViewMode] = useState<ViewDeviceMode>('desktop');
+  const [boardTheme, setBoardTheme] = useState<BoardTheme>(
+    () => initialSaved?.boardTheme ?? 'chalk'
+  );
+  const [viewMode, setViewMode] = useState<ViewDeviceMode>(
+    () => initialSaved?.viewMode ?? 'desktop'
+  );
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [appearance, setAppearance] = useState<SlideAppearanceSettings>(DEFAULT_APPEARANCE);
+  const [appearance, setAppearance] = useState<SlideAppearanceSettings>(
+    () => initialSaved?.appearance ?? DEFAULT_APPEARANCE
+  );
+  const [exportIncludeAnswers, setExportIncludeAnswers] = useState<boolean>(
+    () => initialSaved?.exportIncludeAnswers ?? false
+  );
 
   const boardRootRef = useRef<HTMLDivElement>(null);
   const boardStageRef = useRef<HTMLDivElement>(null);
+  const exportStageRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const liveStrokeRef = useRef<PenCanvasItem | null>(null);
+  const handCursorRef = useRef<HandCursorHandle>(null);
 
   // Epic Pen Floating Dock & Canvas State (ArrowLeft/ArrowRight always keep working!)
   const [dockOpen, setDockOpen] = useState(true);
@@ -174,15 +168,42 @@ export function SmartboardOverlay({
   const [inkVisible, setInkVisible] = useState(true);
   const [penColor, setPenColor] = useState('#FDE047');
   const [penSize, setPenSize] = useState(4);
-  const [blankBoard, setBlankBoard] = useState(false);
-  const [strokesBySlide, setStrokesBySlide] = useState<Record<string, PenCanvasItem[]>>({});
+  const [blankSlides, setBlankSlides] = useState<Record<string, boolean>>(
+    () => initialSaved?.blankSlides ?? {}
+  );
+  const [strokesBySlide, setStrokesBySlide] = useState<Record<string, PenCanvasItem[]>>(
+    () => initialSaved?.strokesBySlide ?? {}
+  );
   const [pendingText, setPendingText] = useState<{ x: number; y: number; value: string } | null>(null);
 
-  // Temporary paste-only MCQs (kept strictly local; NEVER written to main paper or DB)
-  const [tempItems, setTempItems] = useState<QuestionPaperItem[]>([]);
-  const [sourceMode, setSourceMode] = useState<'paper' | 'temp'>('paper');
+  // Temporary paste-only MCQs (persisted locally for Smartboard; NEVER written to main paper or DB)
+  const [tempItems, setTempItems] = useState<QuestionPaperItem[]>(
+    () => initialSaved?.tempItems ?? []
+  );
+  const [sourceMode, setSourceMode] = useState<'paper' | 'temp'>(() =>
+    initialSaved?.sourceMode === 'temp' && (initialSaved.tempItems?.length ?? 0) > 0
+      ? 'temp'
+      : 'paper'
+  );
   const [pasteModalOpen, setPasteModalOpen] = useState(false);
   const [pasteInput, setPasteInput] = useState('');
+
+  // Auto-save & full-deck PDF/PPTX export state
+  const [autoSaveTick, setAutoSaveTick] = useState<'saved' | 'saving'>('saved');
+  const [exportState, setExportState] = useState<{
+    format: 'pdf' | 'pptx';
+    done: number;
+    total: number;
+  } | null>(null);
+  const [exportStageView, setExportStageView] = useState<{
+    index: number;
+    width: number;
+    height: number;
+  } | null>(null);
+  const [exportFeedback, setExportFeedback] = useState<{
+    type: 'success' | 'error';
+    message: string;
+  } | null>(null);
 
   const parsedTempPreview = useMemo(() => {
     if (!pasteInput.trim()) return null;
@@ -199,117 +220,78 @@ export function SmartboardOverlay({
   const safeIdx = items.length === 0 ? 0 : Math.min(idx, items.length - 1);
   const current = items[safeIdx] || null;
   const slideDrawKey = current ? `${activeSource}:${current.id || safeIdx}` : '';
+  const blankBoard = Boolean(slideDrawKey && blankSlides[slideDrawKey]);
   const currentStrokes = useMemo(
     () => (slideDrawKey ? strokesBySlide[slideDrawKey] || [] : []),
     [slideDrawKey, strokesBySlide]
   );
 
-  const drawCanvasItem = useCallback(
-    (ctx: CanvasRenderingContext2D, item: PenCanvasItem, w: number, h: number) => {
-      if (item.points.length === 0) return;
-      ctx.save();
-      ctx.lineCap = 'round';
-      ctx.lineJoin = 'round';
-
-      if (item.tool === 'eraser') {
-        ctx.globalCompositeOperation = 'destination-out';
-        ctx.strokeStyle = 'rgba(0,0,0,1)';
-        ctx.fillStyle = 'rgba(0,0,0,1)';
-        ctx.lineWidth = item.size * 5;
-      } else if (item.tool === 'highlighter') {
-        ctx.globalCompositeOperation = 'source-over';
-        ctx.globalAlpha = 0.36;
-        ctx.strokeStyle = item.color;
-        ctx.fillStyle = item.color;
-        ctx.lineWidth = item.size * 3.8;
-      } else {
-        ctx.globalCompositeOperation = 'source-over';
-        ctx.strokeStyle = item.color;
-        ctx.fillStyle = item.color;
-        ctx.lineWidth = item.size;
-      }
-
-      if (item.tool === 'text' && item.text) {
-        const pt = item.points[0];
-        const fontPx = Math.max(18, item.size * 4.5 + 10);
-        ctx.font = `700 ${fontPx}px "Noto Sans Bengali", sans-serif`;
-        ctx.textBaseline = 'top';
-        ctx.fillText(item.text, pt.x * w, pt.y * h);
-        ctx.restore();
-        return;
-      }
-
-      if (item.tool === 'line' || item.tool === 'arrow' || item.tool === 'rect' || item.tool === 'circle') {
-        const start = item.points[0];
-        const end = item.points[item.points.length - 1];
-        const x1 = start.x * w;
-        const y1 = start.y * h;
-        const x2 = end.x * w;
-        const y2 = end.y * h;
-
-        if (item.tool === 'line') {
-          ctx.beginPath();
-          ctx.moveTo(x1, y1);
-          ctx.lineTo(x2, y2);
-          ctx.stroke();
-        } else if (item.tool === 'arrow') {
-          ctx.beginPath();
-          ctx.moveTo(x1, y1);
-          ctx.lineTo(x2, y2);
-          ctx.stroke();
-          const angle = Math.atan2(y2 - y1, x2 - x1);
-          const headLen = Math.max(12, item.size * 3.5);
-          ctx.beginPath();
-          ctx.moveTo(x2, y2);
-          ctx.lineTo(
-            x2 - headLen * Math.cos(angle - Math.PI / 6),
-            y2 - headLen * Math.sin(angle - Math.PI / 6)
-          );
-          ctx.lineTo(
-            x2 - headLen * Math.cos(angle + Math.PI / 6),
-            y2 - headLen * Math.sin(angle + Math.PI / 6)
-          );
-          ctx.closePath();
-          ctx.fill();
-        } else if (item.tool === 'rect') {
-          ctx.strokeRect(Math.min(x1, x2), Math.min(y1, y2), Math.abs(x2 - x1), Math.abs(y2 - y1));
-        } else if (item.tool === 'circle') {
-          const cx = (x1 + x2) / 2;
-          const cy = (y1 + y2) / 2;
-          const rx = Math.max(2, Math.abs(x2 - x1) / 2);
-          const ry = Math.max(2, Math.abs(y2 - y1) / 2);
-          ctx.beginPath();
-          ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
-          ctx.stroke();
-        }
-        ctx.restore();
-        return;
-      }
-
-      // Freehand pen / highlighter / eraser
-      if (item.points.length === 1) {
-        const pt = item.points[0];
-        ctx.beginPath();
-        ctx.arc(pt.x * w, pt.y * h, ctx.lineWidth / 2, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
-        return;
-      }
-
-      ctx.beginPath();
-      ctx.moveTo(item.points[0].x * w, item.points[0].y * h);
-      for (let i = 1; i < item.points.length - 1; i++) {
-        const midX = ((item.points[i].x + item.points[i + 1].x) * w) / 2;
-        const midY = ((item.points[i].y + item.points[i + 1].y) * h) / 2;
-        ctx.quadraticCurveTo(item.points[i].x * w, item.points[i].y * h, midX, midY);
-      }
-      const last = item.points[item.points.length - 1];
-      ctx.lineTo(last.x * w, last.y * h);
-      ctx.stroke();
-      ctx.restore();
-    },
-    []
+  const totalSavedStrokesCount = useMemo(
+    () => Object.values(strokesBySlide).reduce((sum, list) => sum + list.length, 0),
+    [strokesBySlide]
   );
+
+  // Auto-save workspace (all strokes, blank scratchboards, temp MCQs, colors/layout) to localStorage
+  const latestWorkspaceRef = useRef<SavedSmartboardWorkspace>({
+    version: 1,
+    updatedAt: new Date().toISOString(),
+    strokesBySlide,
+    blankSlides,
+    tempItems,
+    sourceMode,
+    boardTheme,
+    viewMode,
+    lastIdx: safeIdx,
+    exportIncludeAnswers,
+    appearance,
+  });
+
+  latestWorkspaceRef.current = {
+    version: 1,
+    updatedAt: new Date().toISOString(),
+    strokesBySlide,
+    blankSlides,
+    tempItems,
+    sourceMode,
+    boardTheme,
+    viewMode,
+    lastIdx: safeIdx,
+    exportIncludeAnswers,
+    appearance,
+  };
+
+  const flushAutoSave = useCallback(() => {
+    saveSmartboardWorkspace(workspacePaperKey, latestWorkspaceRef.current);
+  }, [workspacePaperKey]);
+
+  useEffect(() => {
+    setAutoSaveTick('saving');
+    const timer = window.setTimeout(() => {
+      flushAutoSave();
+      setAutoSaveTick('saved');
+    }, 180);
+    return () => window.clearTimeout(timer);
+  }, [
+    strokesBySlide,
+    blankSlides,
+    tempItems,
+    sourceMode,
+    boardTheme,
+    viewMode,
+    safeIdx,
+    exportIncludeAnswers,
+    appearance,
+    flushAutoSave,
+  ]);
+
+  useEffect(() => {
+    const onUnload = () => flushAutoSave();
+    window.addEventListener('beforeunload', onUnload);
+    return () => {
+      window.removeEventListener('beforeunload', onUnload);
+      flushAutoSave();
+    };
+  }, [flushAutoSave]);
 
   const redrawSlideCanvas = useCallback(
     (extraLiveStroke?: PenCanvasItem | null) => {
@@ -331,13 +313,13 @@ export function SmartboardOverlay({
       ctx.clearRect(0, 0, rect.width, rect.height);
       if (!inkVisible) return;
       for (const s of currentStrokes) {
-        drawCanvasItem(ctx, s, rect.width, rect.height);
+        drawPenCanvasItem(ctx, s, rect.width, rect.height);
       }
       if (extraLiveStroke) {
-        drawCanvasItem(ctx, extraLiveStroke, rect.width, rect.height);
+        drawPenCanvasItem(ctx, extraLiveStroke, rect.width, rect.height);
       }
     },
-    [currentStrokes, drawCanvasItem, inkVisible]
+    [currentStrokes, inkVisible]
   );
 
   useEffect(() => {
@@ -371,111 +353,126 @@ export function SmartboardOverlay({
     });
   }, [slideDrawKey]);
 
-  const handleCaptureSnapshot = useCallback(() => {
+  const handleClearAllDrawings = useCallback(() => {
+    setStrokesBySlide({});
+    setBlankSlides({});
+  }, []);
+
+  const stageBgHex =
+    boardTheme === 'chalk' ? '#0F241D' : boardTheme === 'navy' ? '#09172E' : '#F8FAFC';
+
+  const handleCaptureSnapshot = useCallback(async () => {
     const stage = boardStageRef.current;
-    const inkCanvas = canvasRef.current;
     if (!stage) return;
-    const rect = stage.getBoundingClientRect();
-    const w = Math.max(800, Math.round(rect.width));
-    const h = Math.max(540, Math.round(rect.height));
+    try {
+      const canvas = await captureSmartboardSlideCanvas({
+        stageEl: stage,
+        strokes: inkVisible ? currentStrokes : [],
+        backgroundColor: stageBgHex,
+        pixelRatio: 2,
+      });
+      const link = document.createElement('a');
+      link.download = `smartboard-slide-${safeIdx + 1}.png`;
+      link.href = canvas.toDataURL('image/png');
+      link.click();
+    } catch {
+      setExportFeedback({
+        type: 'error',
+        message: 'বর্তমান স্লাইডের PNG সংরক্ষণ করা যায়নি।',
+      });
+    }
+  }, [currentStrokes, inkVisible, safeIdx, stageBgHex]);
 
-    const outCanvas = document.createElement('canvas');
-    outCanvas.width = w;
-    outCanvas.height = h;
-    const ctx = outCanvas.getContext('2d');
-    if (!ctx) return;
+  const handleExportAllSlides = useCallback(
+    async (format: 'pdf' | 'pptx') => {
+      if (exportState || items.length === 0) return;
+      flushAutoSave();
+      setExportFeedback(null);
 
-    // Background matching active board theme
-    const bgHex =
-      boardTheme === 'chalk' ? '#0F241D' : boardTheme === 'navy' ? '#09172E' : '#F8FAFC';
-    const fgHex = boardTheme === 'white' ? '#0F172A' : '#F8FAFC';
-    ctx.fillStyle = bgHex;
-    ctx.fillRect(0, 0, w, h);
+      const stageRect = boardStageRef.current?.getBoundingClientRect();
+      const exportW = Math.max(960, Math.round(stageRect?.width || 1280));
+      const exportH = Math.max(540, Math.round(stageRect?.height || 720));
 
-    if (!blankBoard && current) {
-      const boxW = Math.min(w - 40, effectiveBoxWidthPx);
-      const boxX = (w - boxW) / 2;
-      const boxY = Math.max(12, appearance.boxMarginTopPx);
-      ctx.fillStyle = appearance.boxBgColor || (boardTheme === 'white' ? '#FFFFFF' : '#143027');
-      ctx.strokeStyle = boardTheme === 'white' ? '#CBD5E1' : 'rgba(255,255,255,0.2)';
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.roundRect(boxX, boxY, boxW, Math.max(220, appearance.boxMinHeightPx), 16);
-      ctx.fill();
-      ctx.stroke();
+      setExportState({ format, done: 0, total: items.length });
 
-      ctx.fillStyle = appearance.questionTextColor || fgHex;
-      ctx.font = `700 ${appearance.questionFontSize}px "Noto Sans Bengali", sans-serif`;
-      const numLabel =
-        current.customNumber || formatSlideNumber(safeIdx, current.snapshot.language === 'en');
-      const qText = `${numLabel}. ${stripHtmlToText(current.snapshot.prompt)}`;
-      const words = qText.split(/\s+/);
-      let line = '';
-      let cursorY = boxY + appearance.boxPaddingTopPx + appearance.questionFontSize;
-      const maxTextW = boxW - appearance.boxPaddingXPx * 2;
-      for (const word of words) {
-        const test = line ? `${line} ${word}` : word;
-        if (ctx.measureText(test).width > maxTextW && line) {
-          ctx.fillText(line, boxX + appearance.boxPaddingXPx, cursorY);
-          line = word;
-          cursorY += appearance.questionFontSize * 1.35;
-        } else {
-          line = test;
-        }
-      }
-      if (line) {
-        ctx.fillText(line, boxX + appearance.boxPaddingXPx, cursorY);
-        cursorY += appearance.questionFontSize * 1.6;
-      }
-
-      if (current.snapshot.options && current.snapshot.options.length > 0) {
-        ctx.font = `600 ${appearance.optionFontSize}px "Noto Sans Bengali", sans-serif`;
-        const cols = viewMode === 'mobile' ? 1 : 2;
-        const colW = (maxTextW - (cols === 2 ? 12 : 0)) / cols;
-        current.snapshot.options.forEach((opt, idxOpt) => {
-          const col = idxOpt % cols;
-          const row = Math.floor(idxOpt / cols);
-          const ox = boxX + appearance.boxPaddingXPx + col * (colW + 12);
-          const oy = cursorY + row * (appearance.optionHeightPx + 10);
-          const isRight = revealAnswer && opt.isCorrect;
-          ctx.fillStyle = isRight
-            ? 'rgba(0, 168, 89, 0.28)'
-            : appearance.optionBgColor || (boardTheme === 'white' ? '#F1F5F9' : 'rgba(255,255,255,0.06)');
-          ctx.strokeStyle = isRight ? '#00A859' : boardTheme === 'white' ? '#CBD5E1' : 'rgba(255,255,255,0.2)';
-          ctx.beginPath();
-          ctx.roundRect(ox, oy, colW, appearance.optionHeightPx, 10);
-          ctx.fill();
-          ctx.stroke();
-
-          ctx.fillStyle = fgHex;
-          ctx.fillText(
-            `${opt.label}) ${stripHtmlToText(opt.text)}`,
-            ox + 14,
-            oy + appearance.optionHeightPx / 2 + appearance.optionFontSize * 0.35
-          );
+      const prepareSlideElement = async (index: number): Promise<HTMLElement | null> => {
+        flushSync(() => {
+          setExportStageView({ index, width: exportW, height: exportH });
         });
+        await new Promise<void>((resolve) => {
+          requestAnimationFrame(() => {
+            requestAnimationFrame(() => resolve());
+          });
+        });
+        return exportStageRef.current;
+      };
+
+      const deckTitle =
+        activeSource === 'temp'
+          ? 'smartboard-mcq-slides'
+          : stripHtmlToText(paper.title) || stripHtmlToText(subjectLabel) || 'smartboard-slides';
+
+      try {
+        if (format === 'pdf') {
+          await exportSmartboardDeckToPdf({
+            items,
+            activeSource,
+            strokesBySlide,
+            stageBgHex,
+            baseFilename: deckTitle,
+            presentationTitle: deckTitle,
+            authorName: stripHtmlToText(paper.schoolName) || 'QuestionBank',
+            prepareSlideElement,
+            onProgress: (done, total) => setExportState({ format, done, total }),
+          });
+        } else {
+          await exportSmartboardDeckToPptx({
+            items,
+            activeSource,
+            strokesBySlide,
+            stageBgHex,
+            baseFilename: deckTitle,
+            presentationTitle: deckTitle,
+            authorName: stripHtmlToText(paper.schoolName) || 'QuestionBank',
+            prepareSlideElement,
+            onProgress: (done, total) => setExportState({ format, done, total }),
+          });
+        }
+        setExportFeedback({
+          type: 'success',
+          message: `মোট ${toBanglaDigits(items.length)}টি স্লাইড (আঁকা ও সমাধানসহ) হাই-কোয়ালিটি ${format.toUpperCase()} হিসেবে ডাউনলোড হয়েছে।`,
+        });
+      } catch (err) {
+        setExportFeedback({
+          type: 'error',
+          message:
+            err instanceof Error
+              ? err.message
+              : `${format.toUpperCase()} তৈরি করতে সমস্যা হয়েছে। আবার চেষ্টা করুন।`,
+        });
+      } finally {
+        setExportStageView(null);
+        setExportState(null);
       }
-    }
+    },
+    [
+      activeSource,
+      exportState,
+      flushAutoSave,
+      items,
+      paper.schoolName,
+      paper.title,
+      stageBgHex,
+      strokesBySlide,
+      subjectLabel,
+    ]
+  );
 
-    if (inkCanvas && inkVisible) {
-      ctx.drawImage(inkCanvas, 0, 0, w, h);
-    }
-
-    const link = document.createElement('a');
-    link.download = `smartboard-slide-${safeIdx + 1}.png`;
-    link.href = outCanvas.toDataURL('image/png');
-    link.click();
-  }, [
-    appearance,
-    blankBoard,
-    boardTheme,
-    current,
-    inkVisible,
-    revealAnswer,
-    safeIdx,
-    viewMode,
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  ]);
+  useEffect(() => {
+    if (!exportFeedback) return;
+    const t = window.setTimeout(() => setExportFeedback(null), 4500);
+    return () => window.clearTimeout(t);
+  }, [exportFeedback]);
 
   // Restore focus to Smartboard whenever browser/iframe regains focus or cursor returns from Epic Pen
   const reclaimBoardFocus = useCallback(() => {
@@ -713,6 +710,184 @@ export function SmartboardOverlay({
       ? 'border-slate-200 bg-white text-slate-900'
       : 'border-white/15 bg-[#0B1524] text-slate-100';
 
+  const renderSlideBox = (
+    item: QuestionPaperItem,
+    slideIndex: number,
+    showAns: boolean,
+    showExplanation: boolean
+  ) => (
+    <div
+      className={`relative w-full rounded-2xl border flex flex-col gap-3.5 transition-[max-width] duration-150 ${
+        appearance.layoutMode === 'classic' ? 'justify-center' : 'justify-start'
+      } ${hasCustomBoxBg ? '' : defaultBoxSurface}`}
+      style={{
+        maxWidth: `${effectiveBoxWidthPx}px`,
+        minHeight: `${appearance.boxMinHeightPx}px`,
+        marginTop: `${appearance.boxMarginTopPx}px`,
+        paddingTop: `${appearance.boxPaddingTopPx}px`,
+        paddingBottom: `${appearance.boxPaddingBottomPx}px`,
+        paddingLeft: `${appearance.boxPaddingXPx}px`,
+        paddingRight: `${appearance.boxPaddingXPx}px`,
+        ...(hasCustomBoxBg
+          ? {
+              backgroundColor: appearance.boxBgColor,
+              color: customBoxIsLight ? '#0F172A' : '#F8FAFC',
+              borderColor: customBoxIsLight
+                ? 'rgba(15, 23, 42, 0.14)'
+                : 'rgba(255, 255, 255, 0.16)',
+            }
+          : {}),
+      }}
+    >
+      {/* Stimulus if present */}
+      {item.snapshot.stimulus && (
+        <div
+          className="rounded-xl border border-current/15 bg-current/5 p-3.5 leading-relaxed"
+          style={{
+            fontSize: `${Math.max(13, Math.round(appearance.questionFontSize * 0.85))}px`,
+            width: `${appearance.questionWidthPct}%`,
+          }}
+          dangerouslySetInnerHTML={{
+            __html: renderMathInlineHtml(item.snapshot.stimulus),
+          }}
+        />
+      )}
+
+      {/* Question Prompt */}
+      <div
+        className={`flex items-start gap-2.5 font-bold leading-snug ${
+          hasCustomQuestionBg ? 'rounded-xl border px-3.5 py-2.5' : ''
+        }`}
+        style={{
+          fontSize: `${appearance.questionFontSize}px`,
+          width: `${appearance.questionWidthPct}%`,
+          minHeight:
+            appearance.questionMinHeightPx > 0
+              ? `${appearance.questionMinHeightPx}px`
+              : undefined,
+          ...(resolvedQuestionTextColor ? { color: resolvedQuestionTextColor } : {}),
+          ...(hasCustomQuestionBg
+            ? {
+                backgroundColor: appearance.questionBgColor,
+                borderColor: customQuestionBgIsLight
+                  ? 'rgba(15, 23, 42, 0.14)'
+                  : 'rgba(255, 255, 255, 0.18)',
+              }
+            : {}),
+        }}
+      >
+        <span
+          className={`tabular-nums shrink-0 ${
+            appearance.questionTextColor ? '' : 'text-[#00A859]'
+          }`}
+        >
+          {item.customNumber ||
+            formatSlideNumber(slideIndex, item.snapshot.language === 'en')}
+          .
+        </span>
+        <div
+          className="whitespace-pre-line min-w-0 break-words"
+          dangerouslySetInnerHTML={{
+            __html: renderMathInlineHtml(item.snapshot.prompt),
+          }}
+        />
+      </div>
+
+      {item.snapshot.imageUrl && (
+        <img
+          src={item.snapshot.imageUrl}
+          alt="প্রশ্নের চিত্র"
+          className="max-h-56 rounded-xl border border-current/20 bg-white p-2 object-contain self-start"
+        />
+      )}
+
+      {/* MCQ Options */}
+      {item.snapshot.options && item.snapshot.options.length > 0 && (
+        <div
+          className={`grid gap-3 ${
+            effectiveColumns === 1 ? 'grid-cols-1' : 'grid-cols-1 sm:grid-cols-2'
+          }`}
+          style={{
+            fontSize: `${appearance.optionFontSize}px`,
+            width: `${appearance.optionWidthPct}%`,
+          }}
+        >
+          {item.snapshot.options.map((opt) => {
+            const isRight = showAns && opt.isCorrect;
+            const customOptStyle: React.CSSProperties = {
+              minHeight: `${appearance.optionHeightPx}px`,
+            };
+            if (!isRight && hasCustomOptBg) {
+              customOptStyle.backgroundColor = appearance.optionBgColor;
+              customOptStyle.color = customOptIsLight ? '#0F172A' : '#F8FAFC';
+              customOptStyle.borderColor = customOptIsLight
+                ? 'rgba(15, 23, 42, 0.16)'
+                : 'rgba(255, 255, 255, 0.2)';
+            }
+
+            return (
+              <div
+                key={opt.id}
+                style={customOptStyle}
+                className={`rounded-xl border px-3.5 py-2.5 flex items-center gap-2.5 transition-all ${
+                  isRight
+                    ? 'border-[#00A859] bg-[#00A859]/22 font-bold ring-2 ring-[#00A859]'
+                    : hasCustomOptBg
+                      ? ''
+                      : defaultOptionSurface
+                }`}
+              >
+                <span
+                  className={`inline-flex h-[1.55em] w-[1.55em] shrink-0 items-center justify-center rounded-full border text-[0.82em] font-bold ${
+                    isRight
+                      ? 'border-[#00A859] bg-[#00A859] text-white'
+                      : 'border-current/35'
+                  }`}
+                >
+                  {opt.label}
+                </span>
+                <span
+                  className="min-w-0 break-words leading-snug"
+                  dangerouslySetInnerHTML={{
+                    __html: renderMathInlineHtml(opt.text),
+                  }}
+                />
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Non-MCQ Answer fallback (ONLY when question has NO MCQ options) */}
+      {showAns &&
+        (!item.snapshot.options || item.snapshot.options.length === 0) &&
+        item.snapshot.correctAnswerText && (
+          <div className="rounded-xl border border-[#00A859]/50 bg-[#00A859]/15 px-4 py-3 text-base">
+            <span className="font-bold text-[#00C86B]">উত্তর: </span>
+            <span
+              className="font-bold text-[#00C86B]"
+              dangerouslySetInnerHTML={{
+                __html: renderMathInlineHtml(item.snapshot.correctAnswerText),
+              }}
+            />
+          </div>
+        )}
+
+      {/* Explanation Box */}
+      {showExplanation && item.snapshot.explanation && (
+        <div className="rounded-xl border border-[#00A859]/45 bg-[#00A859]/12 px-4 py-3 text-sm sm:text-base leading-relaxed">
+          <span className="font-bold text-[#00C86B]">ব্যাখ্যা: </span>
+          <span
+            className="whitespace-pre-line"
+            dangerouslySetInnerHTML={{
+              __html: renderMathInlineHtml(item.snapshot.explanation),
+            }}
+          />
+        </div>
+      )}
+    </div>
+  );
+
   return (
     <div
       ref={boardRootRef}
@@ -928,6 +1103,70 @@ export function SmartboardOverlay({
             <span>স্লাইডার ও কালার</span>
           </button>
 
+          {/* 4K Screen + Voice Class Recorder */}
+          <SmartboardClassRecorder
+            classTitle={stripHtmlToText(paper.title)}
+            boardStageRef={boardStageRef}
+            penCanvasRef={canvasRef}
+            boardBgHex={stageBgHex}
+            slideKey={`${slideDrawKey}|${revealAnswer}|${showExp}|${boardTheme}|${blankBoard}|${viewMode}|${appearance.questionFontSize}|${appearance.optionFontSize}|${appearance.boxMarginTopPx}`}
+          />
+
+          {/* All-Slides High-Quality PDF & PPTX Export + Auto-save Status */}
+          <div className="inline-flex items-center gap-1 rounded-lg border border-current/20 p-0.5 text-xs">
+            <button
+              type="button"
+              disabled={Boolean(exportState) || items.length === 0}
+              onClick={() => handleExportAllSlides('pdf')}
+              className="inline-flex items-center gap-1 rounded-md bg-emerald-600 hover:bg-emerald-700 px-2.5 py-1 font-bold text-white disabled:opacity-45 whitespace-nowrap cursor-pointer"
+              title="সব স্লাইড (আঁকা ও সমাধানসহ) হাই-কোয়ালিটি PDF হিসেবে ডাউনলোড করুন"
+            >
+              {exportState?.format === 'pdf' ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0" />
+              ) : (
+                <FileText className="h-3.5 w-3.5 shrink-0" />
+              )}
+              <span>
+                {exportState?.format === 'pdf'
+                  ? `PDF (${toBanglaDigits(exportState.done)}/${toBanglaDigits(exportState.total)})`
+                  : 'সব স্লাইড PDF'}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              disabled={Boolean(exportState) || items.length === 0}
+              onClick={() => handleExportAllSlides('pptx')}
+              className="inline-flex items-center gap-1 rounded-md bg-[#00A8D8] hover:bg-[#0090BA] px-2.5 py-1 font-bold text-white disabled:opacity-45 whitespace-nowrap cursor-pointer"
+              title="সব স্লাইড (আঁকা ও সমাধানসহ) হাই-কোয়ালিটি PPTX (PowerPoint) হিসেবে ডাউনলোড করুন"
+            >
+              {exportState?.format === 'pptx' ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0" />
+              ) : (
+                <Download className="h-3.5 w-3.5 shrink-0" />
+              )}
+              <span>
+                {exportState?.format === 'pptx'
+                  ? `PPTX (${toBanglaDigits(exportState.done)}/${toBanglaDigits(exportState.total)})`
+                  : 'সব স্লাইড PPTX'}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setExportIncludeAnswers((v) => !v)}
+              title="PDF ও PPTX ডাউনলোডে সঠিক উত্তর ও ব্যাখ্যা অন্তর্ভুক্ত করুন"
+              className={`inline-flex items-center gap-1 rounded-md px-2 py-1 font-semibold whitespace-nowrap cursor-pointer ${
+                exportIncludeAnswers
+                  ? 'bg-[#00A859] text-white'
+                  : 'opacity-75 hover:opacity-100'
+              }`}
+            >
+              {exportIncludeAnswers && <Check className="h-3 w-3 shrink-0" />}
+              <span>উত্তরসহ</span>
+            </button>
+          </div>
+
           <button
             type="button"
             onClick={onOpenSlides}
@@ -938,7 +1177,10 @@ export function SmartboardOverlay({
 
           <button
             type="button"
-            onClick={onClose}
+            onClick={() => {
+              flushAutoSave();
+              onClose();
+            }}
             className="inline-flex items-center gap-1 rounded-lg bg-rose-600 hover:bg-rose-700 px-3 py-1.5 text-xs font-bold text-white whitespace-nowrap cursor-pointer"
           >
             <X className="h-4 w-4 shrink-0" />
@@ -946,6 +1188,27 @@ export function SmartboardOverlay({
           </button>
         </div>
       </header>
+
+      {/* Export Feedback Banner */}
+      {exportFeedback && (
+        <div
+          className={`px-4 py-2 text-xs font-semibold flex items-center justify-between gap-2 border-b ${
+            exportFeedback.type === 'error'
+              ? 'bg-rose-600/20 border-rose-500/40 text-rose-200'
+              : 'bg-emerald-600/20 border-emerald-500/40 text-emerald-200'
+          }`}
+        >
+          <span>{exportFeedback.message}</span>
+          <button
+            type="button"
+            onClick={() => setExportFeedback(null)}
+            className="opacity-75 hover:opacity-100 cursor-pointer"
+            aria-label="বার্তা বন্ধ করুন"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
 
       {/* Floating Epic Pen Vertical Dock */}
       {dockOpen && (
@@ -968,7 +1231,11 @@ export function SmartboardOverlay({
           onClear={handleClearSlideDrawing}
           blankBoard={blankBoard}
           onToggleBlankBoard={() => {
-            setBlankBoard((v) => !v);
+            if (!slideDrawKey) return;
+            setBlankSlides((prev) => ({
+              ...prev,
+              [slideDrawKey]: !prev[slideDrawKey],
+            }));
             if (activeTool === 'cursor') setActiveTool('pen');
           }}
           onCaptureSnapshot={handleCaptureSnapshot}
@@ -1038,13 +1305,23 @@ export function SmartboardOverlay({
               <div className={`absolute inset-0 z-[15] ${themeBg}`} />
             )}
 
-            {/* Full-Board Built-in Epic Pen Ink Layer */}
+            {/* Full-Board Built-in Epic Pen Ink Layer (skipped during DOM capture & composited cleanly) */}
             <canvas
               ref={canvasRef}
+              data-export-skip="true"
+              onPointerEnter={(e) => {
+                if (activeTool !== 'cursor' && activeTool !== 'text' && e.pointerType !== 'touch') {
+                  handCursorRef.current?.move(e.clientX, e.clientY);
+                }
+              }}
               onPointerDown={(e) => {
                 if (activeTool === 'cursor' || !boardStageRef.current || !slideDrawKey) return;
                 e.preventDefault();
                 e.currentTarget.setPointerCapture(e.pointerId);
+                if (activeTool !== 'text' && e.pointerType !== 'touch') {
+                  handCursorRef.current?.move(e.clientX, e.clientY);
+                  handCursorRef.current?.setPressed(true);
+                }
                 const rect = boardStageRef.current.getBoundingClientRect();
                 const x = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
                 const y = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
@@ -1066,6 +1343,9 @@ export function SmartboardOverlay({
                 redrawSlideCanvas(liveStrokeRef.current);
               }}
               onPointerMove={(e) => {
+                if (activeTool !== 'cursor' && activeTool !== 'text' && e.pointerType !== 'touch') {
+                  handCursorRef.current?.move(e.clientX, e.clientY);
+                }
                 if (activeTool === 'cursor' || !liveStrokeRef.current || !boardStageRef.current) return;
                 const rect = boardStageRef.current.getBoundingClientRect();
                 const x = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
@@ -1079,6 +1359,7 @@ export function SmartboardOverlay({
                 redrawSlideCanvas(liveStrokeRef.current);
               }}
               onPointerUp={() => {
+                handCursorRef.current?.setPressed(false);
                 const finished = liveStrokeRef.current;
                 liveStrokeRef.current = null;
                 if (finished && slideDrawKey) {
@@ -1089,17 +1370,29 @@ export function SmartboardOverlay({
                 }
                 reclaimBoardFocus();
               }}
+              onPointerLeave={() => {
+                handCursorRef.current?.hide();
+              }}
               onPointerCancel={() => {
+                handCursorRef.current?.setPressed(false);
+                handCursorRef.current?.hide();
                 liveStrokeRef.current = null;
                 redrawSlideCanvas();
               }}
               className={`absolute inset-0 z-20 h-full w-full ${
                 activeTool !== 'cursor'
                   ? `pointer-events-auto touch-none ${
-                      activeTool === 'text' ? 'cursor-text' : 'cursor-crosshair'
+                      activeTool === 'text' ? 'cursor-text' : 'cursor-none'
                     }`
                   : 'pointer-events-none'
               }`}
+            />
+
+            <SmartboardHandCursor
+              ref={handCursorRef}
+              activeTool={activeTool}
+              color={penColor}
+              size={penSize}
             />
 
             {/* Inline Floating Text Entry for Text Tool */}
@@ -1107,6 +1400,7 @@ export function SmartboardOverlay({
               <input
                 type="text"
                 autoFocus
+                data-export-skip="true"
                 value={pendingText.value}
                 onChange={(e) =>
                   setPendingText((p) => (p ? { ...p, value: e.target.value } : null))
@@ -1185,176 +1479,7 @@ export function SmartboardOverlay({
                 </button>
               </div>
             ) : (
-              <div
-                className={`relative w-full rounded-2xl border flex flex-col gap-3.5 transition-[max-width] duration-150 ${
-                  appearance.layoutMode === 'classic' ? 'justify-center' : 'justify-start'
-                } ${hasCustomBoxBg ? '' : defaultBoxSurface}`}
-                style={{
-                  maxWidth: `${effectiveBoxWidthPx}px`,
-                  minHeight: `${appearance.boxMinHeightPx}px`,
-                  marginTop: `${appearance.boxMarginTopPx}px`,
-                  paddingTop: `${appearance.boxPaddingTopPx}px`,
-                  paddingBottom: `${appearance.boxPaddingBottomPx}px`,
-                  paddingLeft: `${appearance.boxPaddingXPx}px`,
-                  paddingRight: `${appearance.boxPaddingXPx}px`,
-                  ...(hasCustomBoxBg
-                    ? {
-                        backgroundColor: appearance.boxBgColor,
-                        color: customBoxIsLight ? '#0F172A' : '#F8FAFC',
-                        borderColor: customBoxIsLight
-                          ? 'rgba(15, 23, 42, 0.14)'
-                          : 'rgba(255, 255, 255, 0.16)',
-                      }
-                    : {}),
-                }}
-              >
-              {/* Stimulus if present */}
-              {current.snapshot.stimulus && (
-                <div
-                  className="rounded-xl border border-current/15 bg-current/5 p-3.5 leading-relaxed"
-                  style={{
-                    fontSize: `${Math.max(13, Math.round(appearance.questionFontSize * 0.85))}px`,
-                    width: `${appearance.questionWidthPct}%`,
-                  }}
-                  dangerouslySetInnerHTML={{
-                    __html: renderMathInlineHtml(current.snapshot.stimulus),
-                  }}
-                />
-              )}
-
-              {/* Question Prompt */}
-              <div
-                className={`flex items-start gap-2.5 font-bold leading-snug ${
-                  hasCustomQuestionBg ? 'rounded-xl border px-3.5 py-2.5' : ''
-                }`}
-                style={{
-                  fontSize: `${appearance.questionFontSize}px`,
-                  width: `${appearance.questionWidthPct}%`,
-                  minHeight:
-                    appearance.questionMinHeightPx > 0
-                      ? `${appearance.questionMinHeightPx}px`
-                      : undefined,
-                  ...(resolvedQuestionTextColor ? { color: resolvedQuestionTextColor } : {}),
-                  ...(hasCustomQuestionBg
-                    ? {
-                        backgroundColor: appearance.questionBgColor,
-                        borderColor: customQuestionBgIsLight
-                          ? 'rgba(15, 23, 42, 0.14)'
-                          : 'rgba(255, 255, 255, 0.18)',
-                      }
-                    : {}),
-                }}
-              >
-                <span
-                  className={`tabular-nums shrink-0 ${
-                    appearance.questionTextColor ? '' : 'text-[#00A859]'
-                  }`}
-                >
-                  {current.customNumber ||
-                    formatSlideNumber(safeIdx, current.snapshot.language === 'en')}
-                  .
-                </span>
-                <div
-                  className="whitespace-pre-line min-w-0 break-words"
-                  dangerouslySetInnerHTML={{
-                    __html: renderMathInlineHtml(current.snapshot.prompt),
-                  }}
-                />
-              </div>
-
-              {current.snapshot.imageUrl && (
-                <img
-                  src={current.snapshot.imageUrl}
-                  alt="প্রশ্নের চিত্র"
-                  className="max-h-56 rounded-xl border border-current/20 bg-white p-2 object-contain self-start"
-                />
-              )}
-
-              {/* MCQ Options */}
-              {current.snapshot.options && current.snapshot.options.length > 0 && (
-                <div
-                  className={`grid gap-3 ${
-                    effectiveColumns === 1 ? 'grid-cols-1' : 'grid-cols-1 sm:grid-cols-2'
-                  }`}
-                  style={{
-                    fontSize: `${appearance.optionFontSize}px`,
-                    width: `${appearance.optionWidthPct}%`,
-                  }}
-                >
-                  {current.snapshot.options.map((opt) => {
-                    const isRight = revealAnswer && opt.isCorrect;
-                    const customOptStyle: React.CSSProperties = {
-                      minHeight: `${appearance.optionHeightPx}px`,
-                    };
-                    if (!isRight && hasCustomOptBg) {
-                      customOptStyle.backgroundColor = appearance.optionBgColor;
-                      customOptStyle.color = customOptIsLight ? '#0F172A' : '#F8FAFC';
-                      customOptStyle.borderColor = customOptIsLight
-                        ? 'rgba(15, 23, 42, 0.16)'
-                        : 'rgba(255, 255, 255, 0.2)';
-                    }
-
-                    return (
-                      <div
-                        key={opt.id}
-                        style={customOptStyle}
-                        className={`rounded-xl border px-3.5 py-2.5 flex items-center gap-2.5 transition-all ${
-                          isRight
-                            ? 'border-[#00A859] bg-[#00A859]/22 font-bold ring-2 ring-[#00A859]'
-                            : hasCustomOptBg
-                              ? ''
-                              : defaultOptionSurface
-                        }`}
-                      >
-                        <span
-                          className={`inline-flex h-[1.55em] w-[1.55em] shrink-0 items-center justify-center rounded-full border text-[0.82em] font-bold ${
-                            isRight
-                              ? 'border-[#00A859] bg-[#00A859] text-white'
-                              : 'border-current/35'
-                          }`}
-                        >
-                          {opt.label}
-                        </span>
-                        <span
-                          className="min-w-0 break-words leading-snug"
-                          dangerouslySetInnerHTML={{
-                            __html: renderMathInlineHtml(opt.text),
-                          }}
-                        />
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-
-              {/* Non-MCQ Answer fallback (ONLY when question has NO MCQ options) */}
-              {revealAnswer &&
-                (!current.snapshot.options || current.snapshot.options.length === 0) &&
-                current.snapshot.correctAnswerText && (
-                  <div className="rounded-xl border border-[#00A859]/50 bg-[#00A859]/15 px-4 py-3 text-base">
-                    <span className="font-bold text-[#00C86B]">উত্তর: </span>
-                    <span
-                      className="font-bold text-[#00C86B]"
-                      dangerouslySetInnerHTML={{
-                        __html: renderMathInlineHtml(current.snapshot.correctAnswerText),
-                      }}
-                    />
-                  </div>
-                )}
-
-              {/* Explanation Box (when ব্যাখ্যা দেখান is toggled — no bottom "সঠিক উত্তর:" line) */}
-              {showExp && current.snapshot.explanation && (
-                <div className="rounded-xl border border-[#00A859]/45 bg-[#00A859]/12 px-4 py-3 text-sm sm:text-base leading-relaxed">
-                  <span className="font-bold text-[#00C86B]">ব্যাখ্যা: </span>
-                  <span
-                    className="whitespace-pre-line"
-                    dangerouslySetInnerHTML={{
-                      __html: renderMathInlineHtml(current.snapshot.explanation),
-                    }}
-                  />
-                </div>
-              )}
-              </div>
+              renderSlideBox(current, safeIdx, revealAnswer, showExp)
             )}
           </div>
         </div>
@@ -1848,6 +1973,40 @@ export function SmartboardOverlay({
                 </div>
               </div>
             </section>
+
+            {/* 4. Export & Saved Art Controls */}
+            <section className="space-y-3 border-t border-current/15 pt-3">
+              <p className="text-xs font-bold text-[#00A859]">এক্সপোর্ট ও সংরক্ষিত আর্ট</p>
+              <div className="flex items-center justify-between text-xs gap-2">
+                <span>PDF / PPTX এ উত্তর ও ব্যাখ্যা দেখান</span>
+                <button
+                  type="button"
+                  onClick={() => setExportIncludeAnswers((v) => !v)}
+                  className={`rounded-md border px-2.5 py-1 text-[11px] font-semibold cursor-pointer ${
+                    exportIncludeAnswers
+                      ? 'border-[#00A859] bg-[#00A859] text-white'
+                      : 'border-current/25 opacity-80 hover:opacity-100'
+                  }`}
+                >
+                  {exportIncludeAnswers ? 'হ্যাঁ (উত্তরসহ)' : 'না (প্রশ্ন+আর্ট)'}
+                </button>
+              </div>
+              <div className="flex items-center justify-between text-xs gap-2">
+                <span className="opacity-80 tabular-nums">
+                  মোট সংরক্ষিত আঁকা: {toBanglaDigits(totalSavedStrokesCount)}টি
+                </span>
+                {totalSavedStrokesCount > 0 && (
+                  <button
+                    type="button"
+                    onClick={handleClearAllDrawings}
+                    className="inline-flex items-center gap-1 rounded-md border border-rose-500/40 px-2 py-1 text-[11px] font-semibold text-rose-400 hover:bg-rose-500/15 cursor-pointer"
+                  >
+                    <Trash2 className="h-3 w-3" />
+                    <span>সব স্লাইডের আঁকা মুছুন</span>
+                  </button>
+                )}
+              </div>
+            </section>
           </aside>
         )}
       </div>
@@ -1872,6 +2031,19 @@ export function SmartboardOverlay({
         <div className="flex flex-wrap items-center gap-2.5">
           <span className="text-xs font-semibold opacity-70 tabular-nums px-1">
             {toBanglaDigits(items.length ? safeIdx + 1 : 0)} / {toBanglaDigits(items.length)}
+          </span>
+          <span
+            className="hidden sm:inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-400/90 tabular-nums"
+            title="বোর্ডের ওপর আঁকা ও সমাধান স্বয়ংক্রিয়ভাবে ব্রাউজারে সেভ থাকে"
+          >
+            <Check className="h-3 w-3 shrink-0" />
+            <span>
+              {autoSaveTick === 'saving'
+                ? 'সেভ হচ্ছে...'
+                : totalSavedStrokesCount > 0
+                  ? `অটো-সেভড (${toBanglaDigits(totalSavedStrokesCount)})`
+                  : 'অটো-সেভ চালু'}
+            </span>
           </span>
           <button
             type="button"
@@ -1971,6 +2143,16 @@ export function SmartboardOverlay({
                       setIdx(0);
                       setRevealAnswer(false);
                       setShowExp(false);
+                      setStrokesBySlide((prev) =>
+                        Object.fromEntries(
+                          Object.entries(prev).filter(([k]) => !k.startsWith('temp:'))
+                        )
+                      );
+                      setBlankSlides((prev) =>
+                        Object.fromEntries(
+                          Object.entries(prev).filter(([k]) => !k.startsWith('temp:'))
+                        )
+                      );
                       setPasteModalOpen(false);
                     }}
                     className="text-rose-400 hover:underline cursor-pointer"
@@ -2011,6 +2193,48 @@ export function SmartboardOverlay({
           </div>
         </div>
       )}
+
+      {/* Offscreen High-DPI Slide Stage for All-Slide PDF & PPTX Export */}
+      {exportStageView && items[exportStageView.index] && (() => {
+        const exportIdx = exportStageView.index;
+        const exportItem = items[exportIdx];
+        const exportKey = `${activeSource}:${exportItem.id || exportIdx}`;
+        const exportIsBlank = Boolean(blankSlides[exportKey]);
+        return (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none"
+            style={{
+              position: 'fixed',
+              left: '-100000px',
+              top: 0,
+              width: `${exportStageView.width}px`,
+              zIndex: -1,
+            }}
+          >
+            <div
+              ref={exportStageRef}
+              style={{
+                width: `${exportStageView.width}px`,
+                minHeight: `${exportStageView.height}px`,
+              }}
+              className={`relative flex justify-center px-3 sm:px-5 font-bangla ${themeBg} ${
+                appearance.layoutMode === 'classic' ? 'items-center py-6' : 'items-start pt-0 pb-3'
+              }`}
+            >
+              {exportIsBlank && (
+                <div className={`absolute inset-0 z-[15] ${themeBg}`} />
+              )}
+              {renderSlideBox(
+                exportItem,
+                exportIdx,
+                exportIncludeAnswers,
+                exportIncludeAnswers
+              )}
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 }

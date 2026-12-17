@@ -1,6 +1,9 @@
 import PptxGenJS from 'pptxgenjs';
 import { mockDb } from '../lib/mockDb';
+import { parseBulkQuestionsText } from '../lib/bulkQuestionParser';
 import type {
+  SlideBackgroundStyle,
+  SlideContentCard,
   SlideDeck,
   SlideDeckConfig,
   SlideItem,
@@ -12,99 +15,575 @@ export interface SlideTemplatePreset {
   id: SlideTemplateId;
   name: string;
   nameBn: string;
+  categoryBn: string;
   bgColor: string;
   surfaceColor: string;
   textColor: string;
   mutedColor: string;
   accentColor: string;
+  secondaryAccent: string;
+  headerRibbonBg: string;
+  frameBorderColor: string;
   fontFamily: string;
+  backgroundStyle: SlideBackgroundStyle;
+  showTopHeaderRibbon: boolean;
+  showQuestionFrame: boolean;
+  optionsRightColumn: boolean;
 }
+
+export const SLIDE_COLORFUL_PALETTE = [
+  '#38BDF8', // Sky Cyan
+  '#FACC15', // Vivid Gold
+  '#34D399', // Emerald Mint
+  '#F472B6', // Neon Rose
+  '#A78BFA', // Soft Violet
+  '#FB923C', // Warm Tangerine
+];
 
 export const SLIDE_TEMPLATES: SlideTemplatePreset[] = [
   {
+    id: 'acs-cyber-grid',
+    name: 'ACS Studio Cyber Grid',
+    nameBn: 'ACS স্টুডিও ব্ল্যাক গ্রিড',
+    categoryBn: 'ক্লাস ও স্মার্টবোর্ড',
+    bgColor: '#030508',
+    surfaceColor: '#091020',
+    textColor: '#F8FAFC',
+    mutedColor: '#94A3B8',
+    accentColor: '#38BDF8',
+    secondaryAccent: '#FACC15',
+    headerRibbonBg: '#0B1D51',
+    frameBorderColor: '#38BDF8',
+    fontFamily: 'Noto Serif Bengali',
+    backgroundStyle: 'cyber-grid',
+    showTopHeaderRibbon: true,
+    showQuestionFrame: true,
+    optionsRightColumn: true,
+  },
+  {
+    id: 'chemistry-lab-teal',
+    name: 'Science Molecule Teal',
+    nameBn: 'সায়েন্স মলিকিউল টিল',
+    categoryBn: 'বিজ্ঞান ও রসায়ন',
+    bgColor: '#061A1E',
+    surfaceColor: '#0B2B32',
+    textColor: '#F0FDFA',
+    mutedColor: '#99F6E4',
+    accentColor: '#2DD4BF',
+    secondaryAccent: '#FDE047',
+    headerRibbonBg: '#0F3D46',
+    frameBorderColor: '#2DD4BF',
+    fontFamily: 'Noto Sans Bengali',
+    backgroundStyle: 'molecule',
+    showTopHeaderRibbon: true,
+    showQuestionFrame: true,
+    optionsRightColumn: false,
+  },
+  {
+    id: 'varsity-indigo-tech',
+    name: 'Varsity Admission Pro',
+    nameBn: 'ভার্সিটি অ্যাডমিশন নেভি',
+    categoryBn: 'অ্যাডমিশন ক্লাস',
+    bgColor: '#081024',
+    surfaceColor: '#101F40',
+    textColor: '#F8FAFC',
+    mutedColor: '#CBD5E1',
+    accentColor: '#60A5FA',
+    secondaryAccent: '#FBBF24',
+    headerRibbonBg: '#172E6E',
+    frameBorderColor: '#60A5FA',
+    fontFamily: 'Noto Sans Bengali',
+    backgroundStyle: 'diagonal',
+    showTopHeaderRibbon: true,
+    showQuestionFrame: true,
+    optionsRightColumn: true,
+  },
+  {
+    id: 'quantum-violet-neon',
+    name: 'Quantum Neon Glow',
+    nameBn: 'কোয়ান্টাম অররা ভায়োলেট',
+    categoryBn: 'আধুনিক নিয়ন',
+    bgColor: '#0F0821',
+    surfaceColor: '#1C113B',
+    textColor: '#FAF5FF',
+    mutedColor: '#D8B4FE',
+    accentColor: '#E879F9',
+    secondaryAccent: '#22D3EE',
+    headerRibbonBg: '#3B0764',
+    frameBorderColor: '#C084FC',
+    fontFamily: 'Noto Sans Bengali',
+    backgroundStyle: 'gradient',
+    showTopHeaderRibbon: true,
+    showQuestionFrame: true,
+    optionsRightColumn: false,
+  },
+  {
     id: 'obsidian-gold',
     name: 'Obsidian Gold',
-    nameBn: 'অবসিডিয়ান গোল্ড',
+    nameBn: 'রয়্যাল অবসিডিয়ান গোল্ড',
+    categoryBn: 'প্রিমিয়াম স্টুডিও',
     bgColor: '#0B0F17',
     surfaceColor: '#141B29',
     textColor: '#F5EFE3',
     mutedColor: '#98A4B8',
     accentColor: '#D4A853',
+    secondaryAccent: '#34D399',
+    headerRibbonBg: '#1A202E',
+    frameBorderColor: '#D4A853',
     fontFamily: 'Noto Serif Bengali',
+    backgroundStyle: 'gradient',
+    showTopHeaderRibbon: true,
+    showQuestionFrame: true,
+    optionsRightColumn: false,
+  },
+  {
+    id: 'academic-navy',
+    name: 'Academic Navy',
+    nameBn: 'একাডেমিক নেভি ব্লুপ্রিন্ট',
+    categoryBn: 'প্রকৌশল ও গণিত',
+    bgColor: '#071630',
+    surfaceColor: '#10254A',
+    textColor: '#F4F7FC',
+    mutedColor: '#A3B6D4',
+    accentColor: '#56B4E9',
+    secondaryAccent: '#FDE047',
+    headerRibbonBg: '#0E2E63',
+    frameBorderColor: '#56B4E9',
+    fontFamily: 'Noto Sans Bengali',
+    backgroundStyle: 'blueprint',
+    showTopHeaderRibbon: true,
+    showQuestionFrame: true,
+    optionsRightColumn: false,
+  },
+  {
+    id: 'forest-chalk',
+    name: 'Chalkboard Forest',
+    nameBn: 'চকবোর্ড গ্রিন ক্লাস',
+    categoryBn: 'স্মার্ট চকবোর্ড',
+    bgColor: '#0F241D',
+    surfaceColor: '#17362B',
+    textColor: '#F2F5F0',
+    mutedColor: '#A9C2B8',
+    accentColor: '#34D399',
+    secondaryAccent: '#FDE047',
+    headerRibbonBg: '#123D2D',
+    frameBorderColor: '#34D399',
+    fontFamily: 'Noto Sans Bengali',
+    backgroundStyle: 'grid',
+    showTopHeaderRibbon: true,
+    showQuestionFrame: true,
+    optionsRightColumn: false,
   },
   {
     id: 'editorial-cream',
     name: 'Editorial Paper',
-    nameBn: 'এডিটোরিয়াল ক্রিম',
+    nameBn: 'এডিটোরিয়াল ক্রিম পেপার',
+    categoryBn: 'প্রিন্ট ও নোটস',
     bgColor: '#FAF7F0',
     surfaceColor: '#EFE9DC',
     textColor: '#1F2328',
     mutedColor: '#5B6470',
     accentColor: '#9F6A1E',
+    secondaryAccent: '#B91C1C',
+    headerRibbonBg: '#7C2D12',
+    frameBorderColor: '#9F6A1E',
     fontFamily: 'Noto Serif Bengali',
-  },
-  {
-    id: 'academic-navy',
-    name: 'Academic Navy',
-    nameBn: 'একাডেমিক নেভি',
-    bgColor: '#0F1E36',
-    surfaceColor: '#182C4C',
-    textColor: '#F4F7FC',
-    mutedColor: '#A3B6D4',
-    accentColor: '#56B4E9',
-    fontFamily: 'Noto Sans Bengali',
-  },
-  {
-    id: 'forest-chalk',
-    name: 'Chalkboard Forest',
-    nameBn: 'চকবোর্ড সবুজ',
-    bgColor: '#132620',
-    surfaceColor: '#1B352D',
-    textColor: '#F2F5F0',
-    mutedColor: '#A9C2B8',
-    accentColor: '#E6B85C',
-    fontFamily: 'Noto Sans Bengali',
+    backgroundStyle: 'solid',
+    showTopHeaderRibbon: true,
+    showQuestionFrame: true,
+    optionsRightColumn: false,
   },
   {
     id: 'minimal-studio',
-    name: 'Minimal Studio',
-    nameBn: 'মিনিমাল স্টুডিও',
-    bgColor: '#FFFFFF',
-    surfaceColor: '#F3F4F6',
-    textColor: '#111827',
-    mutedColor: '#6B7280',
+    name: 'Minimal Whiteboard',
+    nameBn: 'মিনিমাল হোয়াইটবোর্ড',
+    categoryBn: 'পরিষ্কার দিন-আলো',
+    bgColor: '#F8FAFC',
+    surfaceColor: '#FFFFFF',
+    textColor: '#0F172A',
+    mutedColor: '#475569',
     accentColor: '#1D4ED8',
-    fontFamily: 'Plus Jakarta Sans',
+    secondaryAccent: '#DC2626',
+    headerRibbonBg: '#1E3A8A',
+    frameBorderColor: '#2563EB',
+    fontFamily: 'Noto Sans Bengali',
+    backgroundStyle: 'grid',
+    showTopHeaderRibbon: true,
+    showQuestionFrame: true,
+    optionsRightColumn: false,
+  },
+  {
+    id: 'sunset-terracotta',
+    name: 'Warm Coral Studio',
+    nameBn: 'ওয়ার্ম টেরাকোটা ও কোরাল',
+    categoryBn: 'সৃজনশীল প্রেজেন্টেশন',
+    bgColor: '#1A1114',
+    surfaceColor: '#291A1F',
+    textColor: '#FFF7ED',
+    mutedColor: '#FDBA74',
+    accentColor: '#FB7185',
+    secondaryAccent: '#FBBF24',
+    headerRibbonBg: '#7F1D1D',
+    frameBorderColor: '#FB923C',
+    fontFamily: 'Noto Sans Bengali',
+    backgroundStyle: 'diagonal',
+    showTopHeaderRibbon: true,
+    showQuestionFrame: true,
+    optionsRightColumn: false,
   },
 ];
 
 export const SLIDE_FONT_OPTIONS = [
   { value: 'Noto Sans Bengali', label: 'Noto Sans Bengali (স্পষ্ট সংখ্যা ও বাংলা — ডিফল্ট)' },
-  { value: 'Noto Serif Bengali', label: 'Noto Serif Bengali (এডিটোরিয়াল বাংলা)' },
+  { value: 'Noto Serif Bengali', label: 'Noto Serif Bengali (বোর্ড ও বইয়ের ফন্ট)' },
   { value: 'Tiro Bangla', label: 'Tiro Bangla (ক্লাসিক বাংলা)' },
   { value: 'Plus Jakarta Sans', label: 'Plus Jakarta Sans (English Clean)' },
   { value: 'Hind Siliguri', label: 'Hind Siliguri (কমপ্যাক্ট বাংলা)' },
 ];
 
+export function createPresetLogoSvg(
+  kind: 'atom' | 'flask' | 'cap' | 'math',
+  accentHex = '#38BDF8'
+): string {
+  const safeAccent = accentHex || '#38BDF8';
+  let inner = '';
+  if (kind === 'flask') {
+    inner = `<path d="M22 12h20M26 12v14l-11 20a4 4 0 0 0 3.5 6h27a4 4 0 0 0 3.5-6l-11-20V12" fill="none" stroke="${safeAccent}" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M19 40h26" stroke="#FACC15" stroke-width="3" stroke-linecap="round"/><circle cx="29" cy="45" r="2.2" fill="#FACC15"/><circle cx="36" cy="43" r="1.8" fill="#34D399"/>`;
+  } else if (kind === 'atom') {
+    inner = `<circle cx="32" cy="32" r="4.5" fill="#FACC15"/><ellipse cx="32" cy="32" rx="22" ry="9" fill="none" stroke="${safeAccent}" stroke-width="3" transform="rotate(30 32 32)"/><ellipse cx="32" cy="32" rx="22" ry="9" fill="none" stroke="#34D399" stroke-width="3" transform="rotate(-30 32 32)"/><ellipse cx="32" cy="32" rx="22" ry="9" fill="none" stroke="#F472B6" stroke-width="2.5" transform="rotate(90 32 32)"/>`;
+  } else if (kind === 'cap') {
+    inner = `<path d="M8 26l24-11 24 11-24 11-24-11z" fill="${safeAccent}" fill-opacity="0.25" stroke="${safeAccent}" stroke-width="3" stroke-linejoin="round"/><path d="M17 31v11c0 4 7 8 15 8s15-4 15-8V31" fill="none" stroke="#FACC15" stroke-width="3"/><path d="M52 28v14" stroke="#FACC15" stroke-width="3" stroke-linecap="round"/>`;
+  } else {
+    inner = `<rect x="10" y="10" width="44" height="44" rx="10" fill="${safeAccent}" fill-opacity="0.16" stroke="${safeAccent}" stroke-width="3"/><text x="32" y="42" text-anchor="middle" font-size="28" font-weight="bold" fill="#FACC15" font-family="serif">π</text>`;
+  }
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">${inner}</svg>`;
+  return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
+}
+
 export function createDefaultDeckConfig(): SlideDeckConfig {
   const tpl = SLIDE_TEMPLATES[0];
   return {
-    title: 'অধ্যায়ভিত্তিক MCQ অনুশীলনী ক্লাস',
-    subtitle: 'স্বয়ংক্রিয়ভাবে প্রস্তুতকৃত প্রশ্ন ও উত্তর উপস্থাপনা',
+    title: 'রসায়ন ২য় পত্র — অর্থনৈতিক রসায়ন',
+    subtitle: 'বোর্ড MCQ ও মূল ধারণা অনুশীলনী ক্লাস',
     presenterName: 'প্রশ্নঘর একাডেমি',
     templateId: tpl.id,
     aspectRatio: '16:9',
     layoutMode: 'grid-2x2',
-    backgroundStyle: 'gradient',
+    backgroundStyle: tpl.backgroundStyle,
     typographyScale: 'standard',
-    answerRevealMode: 'after-each',
+    answerRevealMode: 'question-only',
     fontFamily: tpl.fontFamily,
     customBgColor: tpl.bgColor,
     customTextColor: tpl.textColor,
     customAccentColor: tpl.accentColor,
     includeTitleSlide: true,
-    includeSummarySlide: true,
+    includeSummarySlide: false,
+    leftLogoUrl: createPresetLogoSvg('flask', tpl.accentColor),
+    rightLogoUrl: createPresetLogoSvg('atom', tpl.secondaryAccent),
+    watermarkLogoUrl: '',
+    logoSizePx: 42,
+    headerRibbonText: 'Chemistry Class Studio',
+    footerWatermark: 't.me/YourChannel',
+    showTopHeaderRibbon: tpl.showTopHeaderRibbon,
+    showQuestionFrame: tpl.showQuestionFrame,
+    optionsRightColumn: tpl.optionsRightColumn,
   };
+}
+
+function splitPromptAndBoardRef(prompt: string): { cleanPrompt: string; boardRef?: string } {
+  const boardMatch = prompt.match(/(\[[^\]]*(?:বো\.|বোর্ড|Board|প্রশ্ন|DU|BUET|CKRUET|GST|RU|CU|JU)[^\]]*\])\s*$/i);
+  if (!boardMatch) return { cleanPrompt: prompt.replace(/^❖\s*/, '').trim() };
+  const cleanPrompt = prompt
+    .slice(0, boardMatch.index)
+    .replace(/^❖\s*/, '')
+    .trim();
+  return {
+    cleanPrompt,
+    boardRef: boardMatch[1].trim(),
+  };
+}
+
+export function autoColorizeSlides(slides: SlideItem[]): SlideItem[] {
+  return slides.map((s, idx) => {
+    const color = SLIDE_COLORFUL_PALETTE[idx % SLIDE_COLORFUL_PALETTE.length];
+    return {
+      ...s,
+      highlightColor: color,
+      contentCards: s.contentCards?.map((c, ci) => ({
+        ...c,
+        accent: SLIDE_COLORFUL_PALETTE[(idx + ci) % SLIDE_COLORFUL_PALETTE.length],
+      })),
+      elements: s.elements?.map((el, ei) => {
+        if (el.type === 'badge') {
+          return {
+            ...el,
+            borderColor: SLIDE_COLORFUL_PALETTE[(idx + ei) % SLIDE_COLORFUL_PALETTE.length],
+          };
+        }
+        return el;
+      }),
+    };
+  });
+}
+
+/**
+ * Takes ANY random/unstructured text (mixed lecture notes, bullets, headings, board tags, or MCQs)
+ * and automatically formats it into colorful, balanced, presentation-ready slides!
+ */
+export function generateSlidesFromRandomText(
+  rawText: string,
+  config: SlideDeckConfig
+): SlideItem[] {
+  const trimmed = rawText.trim();
+  if (!trimmed) return [];
+
+  const stamp = Date.now().toString(36);
+  const slides: SlideItem[] = [];
+
+  if (config.includeTitleSlide) {
+    slides.push({
+      id: `slide-cover-${stamp}`,
+      kind: 'title',
+      title: config.title || 'ক্লাস প্রেজেন্টেশন',
+      subtitle: config.subtitle || 'গুরুত্বপূর্ণ প্রশ্ন ও ধারণা',
+      prompt: config.presenterName || undefined,
+      highlightColor: config.customAccentColor || '#38BDF8',
+    });
+  }
+
+  // Split text into blank-line blocks first, while also checking within blocks for embedded MCQs or headings
+  const rawBlocks = trimmed
+    .split(/\n{2,}/)
+    .map((b) => b.trim())
+    .filter(Boolean);
+
+  let currentHeading = config.title || 'মূল আলোচনা';
+  let currentCards: SlideContentCard[] = [];
+  let qCounter = 0;
+
+  const flushConceptSlide = (slideIdxHint: number) => {
+    if (currentCards.length === 0) return;
+    slides.push({
+      id: `slide-auto-${stamp}-${slides.length}-${slideIdxHint}`,
+      kind: 'custom',
+      title: currentHeading,
+      prompt: currentCards.length === 1 && !currentCards[0].title ? currentCards[0].body : undefined,
+      contentCards:
+        currentCards.length === 1 && !currentCards[0].title ? undefined : [...currentCards],
+      highlightColor: SLIDE_COLORFUL_PALETTE[slides.length % SLIDE_COLORFUL_PALETTE.length],
+    });
+    currentCards = [];
+  };
+
+  const pushNonMcqLines = (lines: string[], seedIdx: number) => {
+    lines.forEach((line, li) => {
+      const idx = seedIdx * 100 + li;
+      const isExplicitHeading =
+        line.startsWith('#') ||
+        /^(?:অধ্যায়|টপিক|বিষয়|ধাপ|Chapter|Topic)\s*[:.-]/i.test(line) ||
+        (line.length < 48 &&
+          !line.includes(':') &&
+          !line.includes('：') &&
+          !line.includes('।') &&
+          !/^[-•*❖★0-9০-৯]/.test(line) &&
+          lines.length > 1 &&
+          li === 0);
+
+      if (isExplicitHeading) {
+        flushConceptSlide(idx);
+        const cleanTitle = line
+          .replace(/^#+\s*/, '')
+          .replace(/^(?:টপিক|অধ্যায়|বিষয়|Topic|Chapter)\s*[:.-]\s*/i, '')
+          .trim();
+        currentHeading = cleanTitle || currentHeading;
+        if (line.startsWith('#')) {
+          slides.push({
+            id: `slide-div-${stamp}-${idx}`,
+            kind: 'divider',
+            title: cleanTitle,
+            subtitle: config.subtitle,
+            highlightColor: SLIDE_COLORFUL_PALETTE[slides.length % SLIDE_COLORFUL_PALETTE.length],
+          });
+        }
+        return;
+      }
+
+      const cleaned = line.replace(/^[-•*❖★✓✔➤▶]\s*/, '').trim();
+      if (!cleaned) return;
+      const kvMatch = cleaned.match(/^([^:：]{2,42})\s*[:：]\s*(.+)$/);
+      const cardAccent =
+        SLIDE_COLORFUL_PALETTE[(currentCards.length + slides.length) % SLIDE_COLORFUL_PALETTE.length];
+
+      if (kvMatch) {
+        currentCards.push({
+          id: `card-${stamp}-${idx}`,
+          title: kvMatch[1].trim(),
+          body: kvMatch[2].trim(),
+          accent: cardAccent,
+        });
+      } else if (cleaned.length > 190 && (cleaned.includes('।') || cleaned.includes('. '))) {
+        const sentences = cleaned
+          .split(/(?<=[।.])\s+/)
+          .map((s) => s.trim())
+          .filter(Boolean);
+        let buf = '';
+        sentences.forEach((sent, si) => {
+          if ((buf + ' ' + sent).length > 155 && buf) {
+            currentCards.push({
+              id: `card-${stamp}-${idx}-${si}`,
+              title: `পয়েন্ট ${currentCards.length + 1}`,
+              body: buf.trim(),
+              accent:
+                SLIDE_COLORFUL_PALETTE[(currentCards.length + slides.length) % SLIDE_COLORFUL_PALETTE.length],
+            });
+            if (currentCards.length >= 4) flushConceptSlide(idx);
+            buf = sent;
+          } else {
+            buf = buf ? `${buf} ${sent}` : sent;
+          }
+        });
+        if (buf.trim()) {
+          currentCards.push({
+            id: `card-${stamp}-${idx}-end`,
+            title: `পয়েন্ট ${currentCards.length + 1}`,
+            body: buf.trim(),
+            accent:
+              SLIDE_COLORFUL_PALETTE[(currentCards.length + slides.length) % SLIDE_COLORFUL_PALETTE.length],
+          });
+        }
+      } else {
+        currentCards.push({
+          id: `card-${stamp}-${idx}`,
+          title: currentCards.length === 0 ? `পয়েন্ট ${currentCards.length + 1}` : undefined,
+          body: cleaned,
+          accent: cardAccent,
+        });
+      }
+
+      if (currentCards.length >= 4) {
+        flushConceptSlide(idx);
+      }
+    });
+  };
+
+  // Process each block in order: extract MCQs if block parses as MCQ(s), otherwise build heading/concept cards
+  const optionLineRe = /^[A-Da-dকখগঘ][).:-]\s+/;
+
+  rawBlocks.forEach((blk, blkIdx) => {
+    const blkLines = blk.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+    const hasOptionsInBlock = blkLines.filter((l) => optionLineRe.test(l)).length >= 2;
+
+    if (hasOptionsInBlock) {
+      // Split leading non-MCQ heading lines if any exist right above the question in the same block
+      const parsedBlock = parseBulkQuestionsText(blk, {
+        preferredType: 'auto',
+        languageMode: 'auto',
+        difficulty: 'medium',
+        defaultMarks: 1,
+      });
+      const blockMcqs = parsedBlock.questions.filter((q) => (q.options?.length ?? 0) >= 2);
+
+      if (blockMcqs.length > 0) {
+        // Check if block starts with `#` or `টপিক:` lines before the first question line
+        const firstMcqPromptSnippet = (blockMcqs[0].stimulus || blockMcqs[0].prompt || '').slice(0, 14);
+        const leadingLines: string[] = [];
+        for (const l of blkLines) {
+          if (
+            l.startsWith('#') ||
+            /^(?:অধ্যায়|টপিক|বিষয়|Chapter|Topic)\s*[:.-]/i.test(l)
+          ) {
+            leadingLines.push(l);
+          } else if (firstMcqPromptSnippet && l.includes(firstMcqPromptSnippet.slice(0, 8))) {
+            break;
+          } else {
+            break;
+          }
+        }
+        if (leadingLines.length > 0) {
+          pushNonMcqLines(leadingLines, blkIdx);
+        }
+
+        flushConceptSlide(blkIdx);
+
+        blockMcqs.forEach((q) => {
+          qCounter++;
+          const fullPrompt = q.stimulus ? `${q.stimulus}\n${q.prompt}` : q.prompt;
+          const { cleanPrompt, boardRef } = splitPromptAndBoardRef(fullPrompt);
+          const color = SLIDE_COLORFUL_PALETTE[qCounter % SLIDE_COLORFUL_PALETTE.length];
+          slides.push({
+            id: `slide-mcq-${stamp}-${qCounter}`,
+            kind: 'question',
+            questionNumber: qCounter,
+            title: `প্রশ্ন ${qCounter}`,
+            prompt: cleanPrompt,
+            boardRef,
+            highlightColor: color,
+            options: (q.options || []).map((o) => ({
+              label: o.label,
+              text: o.text,
+              isCorrect: o.isCorrect,
+            })),
+            explanation: q.explanation,
+            notes: q.explanation ? `ব্যাখ্যা: ${q.explanation}` : undefined,
+          });
+        });
+        return;
+      }
+    }
+
+    // Also try line-by-line bulk MCQ fallback only if block contains multiple compact numbered MCQs without blank lines
+    if (blkLines.length >= 6 && blkLines.filter((l) => optionLineRe.test(l)).length >= 4) {
+      const parsedCompact = parseBulkQuestionsText(blk, {
+        preferredType: 'auto',
+        languageMode: 'auto',
+        difficulty: 'medium',
+        defaultMarks: 1,
+      });
+      const compactMcqs = parsedCompact.questions.filter((q) => (q.options?.length ?? 0) >= 2);
+      if (compactMcqs.length > 0) {
+        flushConceptSlide(blkIdx);
+        compactMcqs.forEach((q) => {
+          qCounter++;
+          const fullPrompt = q.stimulus ? `${q.stimulus}\n${q.prompt}` : q.prompt;
+          const { cleanPrompt, boardRef } = splitPromptAndBoardRef(fullPrompt);
+          slides.push({
+            id: `slide-mcq-${stamp}-${qCounter}`,
+            kind: 'question',
+            questionNumber: qCounter,
+            title: `প্রশ্ন ${qCounter}`,
+            prompt: cleanPrompt,
+            boardRef,
+            highlightColor: SLIDE_COLORFUL_PALETTE[qCounter % SLIDE_COLORFUL_PALETTE.length],
+            options: (q.options || []).map((o) => ({
+              label: o.label,
+              text: o.text,
+              isCorrect: o.isCorrect,
+            })),
+            explanation: q.explanation,
+            notes: q.explanation ? `ব্যাখ্যা: ${q.explanation}` : undefined,
+          });
+        });
+        return;
+      }
+    }
+
+    pushNonMcqLines(blkLines, blkIdx);
+  });
+
+  flushConceptSlide(rawBlocks.length);
+
+  if (config.includeSummarySlide) {
+    slides.push({
+      id: `slide-summary-${stamp}`,
+      kind: 'summary',
+      title: 'ধন্যবাদ সবাইকে',
+      subtitle: config.footerWatermark || config.presenterName || 'নিয়মিত অনুশীলন করুন',
+      prompt: config.title,
+      highlightColor: config.customAccentColor || '#38BDF8',
+    });
+  }
+
+  return autoColorizeSlides(slides);
 }
 
 export function getSampleMcqs12(): SlideMcqInput[] {
@@ -318,26 +797,34 @@ export function generateSlidesFromMcqs(
     });
   }
 
-  const questionSlides: SlideItem[] = mcqs.map((q, index) => ({
-    id: `slide-q-${index}-${q.id}`,
-    kind: 'question',
-    questionNumber: index + 1,
-    title: `প্রশ্ন ${index + 1}`,
-    prompt: q.prompt,
-    options: structuredClone(q.options),
-    explanation: q.explanation,
-    notes: q.explanation ? `ব্যাখ্যা: ${q.explanation}` : undefined,
-  }));
+  const questionSlides: SlideItem[] = mcqs.map((q, index) => {
+    const { cleanPrompt, boardRef } = splitPromptAndBoardRef(q.prompt);
+    return {
+      id: `slide-q-${index}-${q.id}`,
+      kind: 'question',
+      questionNumber: index + 1,
+      title: `প্রশ্ন ${index + 1}`,
+      prompt: cleanPrompt,
+      boardRef: q.boardRef || boardRef,
+      highlightColor: SLIDE_COLORFUL_PALETTE[index % SLIDE_COLORFUL_PALETTE.length],
+      options: structuredClone(q.options),
+      explanation: q.explanation,
+      notes: q.explanation ? `ব্যাখ্যা: ${q.explanation}` : undefined,
+    };
+  });
 
   const answerSlides: SlideItem[] = mcqs.map((q, index) => {
     const correct = q.options.find((o) => o.isCorrect);
+    const { cleanPrompt, boardRef } = splitPromptAndBoardRef(q.prompt);
     return {
       id: `slide-a-${index}-${q.id}`,
       kind: 'answer',
       questionNumber: index + 1,
       title: `সঠিক উত্তর — প্রশ্ন ${index + 1}`,
       subtitle: correct ? `উত্তর: (${correct.label}) ${correct.text}` : undefined,
-      prompt: q.prompt,
+      prompt: cleanPrompt,
+      boardRef: q.boardRef || boardRef,
+      highlightColor: SLIDE_COLORFUL_PALETTE[index % SLIDE_COLORFUL_PALETTE.length],
       options: structuredClone(q.options),
       explanation: q.explanation || 'সঠিক বিকল্পটি হাইলাইট করা হয়েছে।',
       notes: q.explanation,
@@ -523,6 +1010,69 @@ export async function exportDeckToPptx(deck: SlideDeck): Promise<void> {
           fontFace,
           valign: 'middle',
         });
+      }
+    }
+
+    // Export any freeform or duplicated Illustrator elements
+    if (item.elements && item.elements.length > 0) {
+      for (const el of item.elements) {
+        const ex = (el.xPct / 100) * slideW;
+        const ey = (el.yPct / 100) * slideH;
+        const ew = Math.max(0.5, (el.wPct / 100) * slideW);
+        const eh = Math.max(0.35, ((el.hPct ?? 10) / 100) * slideH);
+        if (el.type === 'image' && el.imageUrl) {
+          try {
+            slide.addImage({ data: el.imageUrl, x: ex, y: ey, w: ew, h: eh });
+          } catch {
+            // ignore unsupported SVG data URI in editable pptx
+          }
+        } else if (el.type === 'shape') {
+          const shapeType =
+            el.shapeKind === 'circle'
+              ? pptx.ShapeType.ellipse
+              : el.shapeKind === 'pill'
+                ? pptx.ShapeType.roundRect
+                : pptx.ShapeType.rect;
+          slide.addShape(shapeType, {
+            x: ex,
+            y: ey,
+            w: ew,
+            h: el.shapeKind === 'divider' ? 0.04 : eh,
+            fill:
+              el.bgColor && el.bgColor !== 'transparent' && el.bgColor.startsWith('#')
+                ? { color: stripHash(el.bgColor) }
+                : undefined,
+            line:
+              el.borderColor && el.borderColor.startsWith('#')
+                ? { color: stripHash(el.borderColor), pt: el.borderWidth || 1.5 }
+                : undefined,
+          });
+        } else if (el.text) {
+          if (el.bgColor && el.bgColor !== 'transparent' && el.bgColor.startsWith('#')) {
+            slide.addShape(pptx.ShapeType.roundRect, {
+              x: ex,
+              y: ey,
+              w: ew,
+              h: eh,
+              fill: { color: stripHash(el.bgColor) },
+              line:
+                el.borderColor && el.borderColor.startsWith('#')
+                  ? { color: stripHash(el.borderColor), pt: el.borderWidth || 1 }
+                  : undefined,
+            });
+          }
+          slide.addText(el.text, {
+            x: ex,
+            y: ey,
+            w: ew,
+            h: eh,
+            fontSize: Math.max(10, Math.round((el.fontSize || 22) * 0.65)),
+            bold: el.fontWeight !== 'normal',
+            color: el.color && el.color.startsWith('#') ? stripHash(el.color) : textHex,
+            align: el.align || 'left',
+            fontFace,
+          });
+        }
       }
     }
 

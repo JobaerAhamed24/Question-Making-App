@@ -338,8 +338,12 @@ export function DashboardLayout({
           </div>
         </header>
 
-        <main className="flex-1 p-3 sm:p-5 lg:p-6">
-          <div className="mx-auto max-w-[1440px]">
+        <main
+          className={`flex-1 ${
+            location.pathname.endsWith('/slides') ? 'p-1 sm:p-1.5' : 'p-3 sm:p-5 lg:p-6'
+          }`}
+        >
+          <div className={location.pathname.endsWith('/slides') ? 'w-full' : 'mx-auto max-w-[1440px]'}>
             <Outlet />
           </div>
         </main>

@@ -44,6 +44,7 @@ interface SmartboardEpicPenDockProps {
   settingsOpen: boolean;
   isLightTheme: boolean;
   onCloseDock: () => void;
+  contained?: boolean;
 }
 
 export function SmartboardEpicPenDock({
@@ -65,6 +66,7 @@ export function SmartboardEpicPenDock({
   settingsOpen,
   isLightTheme,
   onCloseDock,
+  contained = false,
 }: SmartboardEpicPenDockProps) {
   const [flyout, setFlyout] = useState<'pen' | 'shape' | 'size' | 'color' | null>(null);
   const [offset, setOffset] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
@@ -113,9 +115,13 @@ export function SmartboardEpicPenDock({
         transform: `translate3d(${offset.x}px, ${offset.y}px, 0)`,
       }}
       onPointerDown={(e) => e.stopPropagation()}
-      className={`fixed top-1/2 -translate-y-1/2 z-40 flex flex-col items-center rounded-xl border backdrop-blur-md p-1 gap-0.5 select-none transition-[right] duration-150 ${dockBg} ${
-        settingsOpen ? 'right-[20.75rem]' : 'right-2.5'
-      }`}
+      className={`${
+        contained
+          ? 'absolute right-2 top-1/2 -translate-y-1/2 z-30'
+          : `fixed top-1/2 -translate-y-1/2 z-40 transition-[right] duration-150 ${
+              settingsOpen ? 'right-[20.75rem]' : 'right-2.5'
+            }`
+      } flex flex-col items-center rounded-xl border backdrop-blur-md p-1 gap-0.5 select-none ${dockBg}`}
     >
       {/* Top Drag Handle + Collapse */}
       <div

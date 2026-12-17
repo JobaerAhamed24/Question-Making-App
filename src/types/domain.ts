@@ -454,26 +454,94 @@ export interface ActivityLog {
 
 // --- Auto Slide Maker Domain Types ---
 export type SlideTemplateId =
+  | 'acs-cyber-grid'
+  | 'chemistry-lab-teal'
+  | 'varsity-indigo-tech'
+  | 'quantum-violet-neon'
   | 'obsidian-gold'
-  | 'editorial-cream'
   | 'academic-navy'
   | 'forest-chalk'
-  | 'minimal-studio';
+  | 'editorial-cream'
+  | 'minimal-studio'
+  | 'sunset-terracotta';
 
 export type SlideAspectRatio = '16:9' | '16:10' | '4:3';
 export type SlideLayoutMode = 'stacked' | 'grid-2x2' | 'split-focus';
-export type SlideBackgroundStyle = 'solid' | 'gradient' | 'grid';
+export type SlideBackgroundStyle =
+  | 'solid'
+  | 'gradient'
+  | 'grid'
+  | 'cyber-grid'
+  | 'molecule'
+  | 'blueprint'
+  | 'diagonal';
 export type SlideTypographyScale = 'compact' | 'standard' | 'classroom';
 export type AnswerRevealMode = 'after-each' | 'at-end' | 'question-only';
+
+export type SlideCanvasElementType = 'text' | 'badge' | 'shape' | 'image';
+
+export interface SlideCanvasElement {
+  id: string;
+  type: SlideCanvasElementType;
+  xPct: number;
+  yPct: number;
+  wPct: number;
+  hPct?: number;
+  rotation?: number;
+  text?: string;
+  imageUrl?: string;
+  fontSize?: number;
+  fontWeight?: 'normal' | 'semibold' | 'bold' | 'extrabold';
+  align?: 'left' | 'center' | 'right';
+  color?: string;
+  bgColor?: string;
+  borderColor?: string;
+  borderWidth?: number;
+  borderRadius?: number;
+  opacity?: number;
+  shapeKind?: 'rect' | 'pill' | 'circle' | 'divider';
+}
+
+export interface SlideContentCard {
+  id: string;
+  title?: string;
+  body: string;
+  accent?: string;
+}
+
+export interface SlideFrameLayout {
+  qX?: number;
+  qY?: number;
+  qW?: number;
+  optX?: number;
+  optY?: number;
+  optW?: number;
+  optAlign?: 'auto' | 'right' | 'left' | 'full';
+}
+
+export interface SlideBlockTransform {
+  dxPct?: number;
+  dyPct?: number;
+  wPct?: number;
+  fontSizePx?: number;
+  fontWeight?: 'normal' | 'semibold' | 'bold' | 'extrabold';
+  align?: 'left' | 'center' | 'right';
+  color?: string;
+  bgColor?: string;
+  borderColor?: string;
+  opacity?: number;
+  hidden?: boolean;
+}
 
 export interface SlideMcqInput {
   id: string;
   prompt: string;
   options: Array<{ label: string; text: string; isCorrect: boolean }>;
   explanation?: string;
+  boardRef?: string;
 }
 
-export type SlideKind = 'title' | 'question' | 'answer' | 'summary' | 'custom';
+export type SlideKind = 'title' | 'divider' | 'question' | 'answer' | 'summary' | 'custom';
 
 export interface SlideItem {
   id: string;
@@ -482,9 +550,15 @@ export interface SlideItem {
   title: string;
   subtitle?: string;
   prompt?: string;
+  boardRef?: string;
+  highlightColor?: string;
+  contentCards?: SlideContentCard[];
   options?: Array<{ label: string; text: string; isCorrect: boolean }>;
   explanation?: string;
   notes?: string;
+  elements?: SlideCanvasElement[];
+  frameLayout?: SlideFrameLayout;
+  boxTransforms?: Record<string, SlideBlockTransform>;
 }
 
 export interface SlideDeckConfig {
@@ -503,6 +577,16 @@ export interface SlideDeckConfig {
   customAccentColor: string;
   includeTitleSlide: boolean;
   includeSummarySlide: boolean;
+  // Studio Branding, Logos & Reference Layout Settings
+  leftLogoUrl?: string;
+  rightLogoUrl?: string;
+  watermarkLogoUrl?: string;
+  logoSizePx?: number;
+  headerRibbonText?: string;
+  footerWatermark?: string;
+  showTopHeaderRibbon?: boolean;
+  showQuestionFrame?: boolean;
+  optionsRightColumn?: boolean;
 }
 
 export interface SlideDeck {
