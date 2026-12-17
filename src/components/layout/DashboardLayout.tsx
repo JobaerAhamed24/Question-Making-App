@@ -16,6 +16,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { useTheme } from '../../contexts/ThemeContext';
 import { useToast } from '../../contexts/ToastContext';
 import { BREADCRUMB_LABELS_BN } from '../../lib/bn';
+import { isSupabaseConfigured } from '../../lib/supabaseClient';
 
 export interface SidebarNavItem {
   to: string;
@@ -80,6 +81,10 @@ export function DashboardLayout({
     }
     if (user?.role === 'admin') {
       navigate('/admin');
+      return;
+    }
+    if (isSupabaseConfigured) {
+      navigate('/login');
       return;
     }
     if (enteringAdmin) return;

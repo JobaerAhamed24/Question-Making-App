@@ -3,6 +3,9 @@ import { isSupabaseConfigured, supabase, SUPABASE_URL } from '../lib/supabaseCli
 import { mockDb } from '../lib/mockDb';
 import { mapUser } from './supabaseMappers';
 
+const QUICK_ADMIN_FLAG = 'qb_quick_admin_session_v1';
+
+
 const redirectUrl = () =>
   (import.meta.env as ImportMetaEnv & { NEXT_PUBLIC_DEV_SUPABASE_REDIRECT_URL?: string })
     .NEXT_PUBLIC_DEV_SUPABASE_REDIRECT_URL || `${window.location.origin}/auth/callback`;
@@ -33,19 +36,12 @@ function authError(error: { code?: string; message: string }): Error {
   return new Error(error.message || 'অনুরোধটি সম্পন্ন করা যায়নি।');
 }
 
-const QUICK_ADMIN_FLAG = 'qb_quick_admin_session_v1';
-
 export const authService = {
   async getSessionUser(): Promise<{ user: UserProfile | null }> {
     if (!isSupabaseConfigured) return { user: mockDb.getCurrentUser() };
     const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
     if (sessionError) throw sessionError;
-    if (!sessionData.session) {
-      if (typeof window !== 'undefined' && window.localStorage.getItem(QUICK_ADMIN_FLAG) === '1') {
-        return { user: mockDb.getCurrentUser() };
-      }
-      return { user: null };
-    }
+    if (!sessionData.session) return { user: null };
 
     const { data, error } = await supabase.auth.getUser();
     if (error) throw error;
@@ -53,6 +49,9 @@ export const authService = {
   },
 
   async loginAsQuickAdmin(): Promise<{ user: UserProfile }> {
+    if (isSupabaseConfigured) {
+      throw new Error('Supabase সংযুক্ত থাকলে ডেমো অ্যাডমিন ব্যবহার করা যাবে না। অ্যাডমিন অ্যাকাউন্ট দিয়ে লগইন করুন।');
+    }
     const state = mockDb.getState();
     let adminUser =
       state.users.find((u) => u.role === 'admin' && u.status === 'active') ||
@@ -74,11 +73,6 @@ export const authService = {
       mockDb.save();
     }
     mockDb.setCurrentUserId(adminUser.id);
-    try {
-      window.localStorage.setItem(QUICK_ADMIN_FLAG, '1');
-    } catch {
-      // ignore storage errors
-    }
     mockDb.logActivity(adminUser, 'admin.quick_access', 'user', adminUser.id, 'দ্রুত অ্যাডমিন অ্যাক্সেস চালু করা হয়েছে');
     return { user: adminUser };
   },

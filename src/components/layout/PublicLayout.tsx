@@ -3,6 +3,7 @@ import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { Menu, Moon, ShieldCheck, Sun, X } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { useTheme } from '../../contexts/ThemeContext';
+import { isSupabaseConfigured } from '../../lib/supabaseClient';
 import { questionBankService } from '../../services/questionBankService';
 
 function BrandCrest() {
@@ -159,17 +160,19 @@ export function PublicLayout() {
               {isLight ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}
             </button>
 
-            {/* Direct Quick Admin Access (Desktop only — hidden on mobile/tablet) */}
-            <button
-              type="button"
-              onClick={handleQuickAdminAccess}
-              disabled={enteringAdmin}
-              title="লগইন ছাড়াই সরাসরি অ্যাডমিন প্যানেলে প্রবেশ করুন"
-              className="hidden lg:inline-flex items-center gap-1.5 rounded-lg gold-outline-btn px-3 py-2 text-sm font-semibold whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-60"
-            >
-              <ShieldCheck className="h-4 w-4 text-[#EAC779]" />
-              <span>{enteringAdmin ? 'প্রবেশ হচ্ছে...' : 'অ্যাডমিন'}</span>
-            </button>
+      {/* Offline builds may offer demo admin access; Supabase builds require a verified login. */}
+      {!isSupabaseConfigured && (
+        <button
+          type="button"
+          onClick={handleQuickAdminAccess}
+          disabled={enteringAdmin}
+          title="ডেমো অ্যাডমিন প্যানেলে প্রবেশ করুন"
+          className="hidden lg:inline-flex items-center gap-1.5 rounded-lg gold-outline-btn px-3 py-2 text-sm font-semibold whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-60"
+        >
+          <ShieldCheck className="h-4 w-4 text-[#EAC779]" />
+          <span>{enteringAdmin ? 'প্রবেশ হচ্ছে...' : 'অ্যাডমিন'}</span>
+        </button>
+      )}
 
             {!user ? (
               <Link

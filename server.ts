@@ -1,4 +1,5 @@
 import express, { type NextFunction, type Request, type Response } from 'express';
+import { createServer as createHttpServer } from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -399,6 +400,7 @@ function buildPdfExtractionSchema(TypeEnum: typeof import('@google/genai').Type)
 
 async function startServer() {
   const app = express();
+  const httpServer = createHttpServer(app);
 
   app.use(express.json({ limit: '50mb' }));
 
@@ -603,6 +605,15 @@ async function startServer() {
   });
 
   if (process.env.NODE_ENV !== 'production') {
+<<<<<<< HEAD
+    const { createServer: createViteServer } = await import('vite');
+    const vite = await createViteServer({
+      server: {
+        middlewareMode: true,
+        hmr: process.env.DISABLE_HMR === 'true' ? false : { server: httpServer },
+      },
+      appType: 'spa',
+=======
     const hmrDisabled = process.env.DISABLE_HMR === 'true';
     const vitePromise = (async () => {
       const { createServer: createViteServer } = await import('vite');
@@ -626,6 +637,7 @@ async function startServer() {
       } catch (err) {
         next(err);
       }
+>>>>>>> d747a1fac1eb7d835862b5e2e798c8bb36bdea9c
     });
   } else {
     const distDir = path.resolve(__dirname, 'dist');
@@ -640,7 +652,7 @@ async function startServer() {
     });
   }
 
-  app.listen(PORT, '0.0.0.0', () => {
+  httpServer.listen(PORT, '0.0.0.0', () => {
     console.log(`QuestionBank server listening on http://0.0.0.0:${PORT}`);
   });
 }
