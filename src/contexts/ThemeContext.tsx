@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 
 export type AppTheme = 'dark' | 'light';
+export type SiteLanguage = 'bn' | 'en';
 
 export type ThemePresetId =
   | 'apex-academy'
@@ -111,11 +112,43 @@ export const THEME_PRESETS: ThemePresetMeta[] = [
 
 export const SITE_FONT_OPTIONS: SiteFontOption[] = [
   {
+    id: 'inter',
+    name: 'Inter',
+    labelBn: 'Inter (আধুনিক ইংলিশ ওয়েব ফন্ট — ডিফল্ট)',
+    category: 'global',
+    cssFamily: '"Inter", "Plus Jakarta Sans", "Noto Sans Bengali", ui-sans-serif, system-ui, sans-serif',
+    sampleBn: 'Academic Question Bank & বাংলা প্রশ্নপত্র — 1, 13, 24, 2026',
+  },
+  {
+    id: 'plus-jakarta-sans',
+    name: 'Plus Jakarta Sans',
+    labelBn: 'Plus Jakarta Sans (প্রিমিয়াম ইংলিশ ওয়েব ফন্ট)',
+    category: 'global',
+    cssFamily: '"Plus Jakarta Sans", "Inter", "Noto Sans Bengali", ui-sans-serif, system-ui, sans-serif',
+    sampleBn: 'Academic Question Bank & বাংলা প্রশ্নপত্র — 1, 13, 24, 2026',
+  },
+  {
+    id: 'poppins',
+    name: 'Poppins',
+    labelBn: 'Poppins (জনপ্রিয় জ্যামিতিক ইংলিশ ফন্ট)',
+    category: 'global',
+    cssFamily: '"Poppins", "Inter", "Noto Sans Bengali", ui-sans-serif, sans-serif',
+    sampleBn: 'Academic Question Bank & বাংলা প্রশ্নপত্র — 1, 13, 24, 2026',
+  },
+  {
+    id: 'roboto',
+    name: 'Roboto',
+    labelBn: 'Roboto (ক্ল্যাসিক গুগল ইংলিশ ফন্ট)',
+    category: 'global',
+    cssFamily: '"Roboto", "Inter", "Noto Sans Bengali", ui-sans-serif, sans-serif',
+    sampleBn: 'Academic Question Bank & বাংলা প্রশ্নপত্র — 1, 13, 24, 2026',
+  },
+  {
     id: 'noto-sans-bengali',
     name: 'Noto Sans Bengali',
-    labelBn: 'নোটো স্যান্স বাংলা (স্পষ্ট সংখ্যা ১, ১৩ ও পাঠ্যবই মান — ডিফল্ট)',
+    labelBn: 'নোটো স্যান্স বাংলা (পাঠ্যবই মান)',
     category: 'bangla',
-    cssFamily: '"Noto Sans Bengali", ui-sans-serif, system-ui, sans-serif',
+    cssFamily: '"Noto Sans Bengali", "Inter", ui-sans-serif, system-ui, sans-serif',
     sampleBn: 'বাংলাদেশ শিক্ষাবোর্ডের আধুনিক প্রশ্নপত্র তৈরি — ১, ১৩, ২৪, ১০০',
   },
   {
@@ -166,38 +199,6 @@ export const SITE_FONT_OPTIONS: SiteFontOption[] = [
     cssFamily: '"Hind Siliguri", "Noto Sans Bengali", ui-sans-serif, system-ui, sans-serif',
     sampleBn: 'বাংলাদেশ শিক্ষাবোর্ডের আধুনিক প্রশ্নপত্র তৈরি — ১, ১৩, ২৪, ১০০',
   },
-  {
-    id: 'inter',
-    name: 'Inter',
-    labelBn: 'Inter + Noto Sans Bengali (বিশ্বের সেরা SaaS ওয়েব ফন্ট)',
-    category: 'global',
-    cssFamily: '"Inter", "Noto Sans Bengali", ui-sans-serif, sans-serif',
-    sampleBn: 'Academic Question Bank & বাংলা প্রশ্নপত্র — ১, ১৩, 2026',
-  },
-  {
-    id: 'plus-jakarta-sans',
-    name: 'Plus Jakarta Sans',
-    labelBn: 'Plus Jakarta Sans + Noto Sans Bengali (প্রিমিয়াম ওয়েব ফন্ট)',
-    category: 'global',
-    cssFamily: '"Plus Jakarta Sans", "Noto Sans Bengali", ui-sans-serif, sans-serif',
-    sampleBn: 'Academic Question Bank & বাংলা প্রশ্নপত্র — ১, ১৩, 2026',
-  },
-  {
-    id: 'poppins',
-    name: 'Poppins',
-    labelBn: 'Poppins + Noto Sans Bengali (জনপ্রিয় জ্যামিতিক ওয়েব ফন্ট)',
-    category: 'global',
-    cssFamily: '"Poppins", "Noto Sans Bengali", ui-sans-serif, sans-serif',
-    sampleBn: 'Academic Question Bank & বাংলা প্রশ্নপত্র — ১, ১৩, 2026',
-  },
-  {
-    id: 'roboto',
-    name: 'Roboto',
-    labelBn: 'Roboto + Noto Sans Bengali (সর্বাধিক ব্যবহৃত ওয়েব ফন্ট)',
-    category: 'global',
-    cssFamily: '"Roboto", "Noto Sans Bengali", ui-sans-serif, sans-serif',
-    sampleBn: 'Academic Question Bank & বাংলা প্রশ্নপত্র — ১, ১৩, 2026',
-  },
 ];
 
 export const FONT_SIZE_PRESETS: Array<{ labelBn: string; scale: number; pctLabel: string }> = [
@@ -213,6 +214,7 @@ interface StoredAppearance {
   themePreset: ThemePresetId;
   fontFamilyId: SiteFontId;
   fontSizeScale: number;
+  siteLang: SiteLanguage;
 }
 
 interface ThemeContextValue {
@@ -220,22 +222,28 @@ interface ThemeContextValue {
   themePreset: ThemePresetId;
   fontFamilyId: SiteFontId;
   fontSizeScale: number;
+  siteLang: SiteLanguage;
   toggleTheme: () => void;
   setTheme: (next: AppTheme) => void;
   setThemePreset: (preset: ThemePresetId) => void;
   setFontFamilyId: (fontId: SiteFontId) => void;
   setFontSizeScale: (scale: number) => void;
+  setSiteLang: (lang: SiteLanguage) => void;
+  toggleSiteLang: () => void;
   resetAppearance: () => void;
 }
 
-const APPEARANCE_STORAGE_KEY = 'qb_ui_appearance_v4';
-const LEGACY_APPEARANCE_STORAGE_KEY = 'qb_ui_appearance_v3';
+const APPEARANCE_STORAGE_KEY = 'qb_ui_appearance_v6';
+const LEGACY_V5_STORAGE_KEY = 'qb_ui_appearance_v5';
+const LEGACY_V4_STORAGE_KEY = 'qb_ui_appearance_v4';
+const LEGACY_V3_STORAGE_KEY = 'qb_ui_appearance_v3';
 
 const DEFAULT_APPEARANCE: StoredAppearance = {
   theme: 'light',
   themePreset: 'apex-academy',
-  fontFamilyId: 'noto-sans-bengali',
+  fontFamilyId: 'inter',
   fontSizeScale: 1.0,
+  siteLang: 'en',
 };
 
 const ThemeContext = createContext<ThemeContextValue>({
@@ -245,6 +253,8 @@ const ThemeContext = createContext<ThemeContextValue>({
   setThemePreset: () => undefined,
   setFontFamilyId: () => undefined,
   setFontSizeScale: () => undefined,
+  setSiteLang: () => undefined,
+  toggleSiteLang: () => undefined,
   resetAppearance: () => undefined,
 });
 
@@ -258,9 +268,12 @@ function readStoredAppearance(): StoredAppearance {
       const validPreset = THEME_PRESETS.some((p) => p.id === parsed.themePreset)
         ? (parsed.themePreset as ThemePresetId)
         : 'apex-academy';
+      const validLang: SiteLanguage = parsed.siteLang === 'bn' || parsed.siteLang === 'en' ? parsed.siteLang : 'en';
       const validFont = SITE_FONT_OPTIONS.some((f) => f.id === parsed.fontFamilyId)
         ? (parsed.fontFamilyId as SiteFontId)
-        : 'noto-sans-bengali';
+        : validLang === 'en'
+          ? 'inter'
+          : 'noto-sans-bengali';
       const scaleNum = typeof parsed.fontSizeScale === 'number' && Number.isFinite(parsed.fontSizeScale)
         ? Math.min(1.25, Math.max(0.88, parsed.fontSizeScale))
         : 1.0;
@@ -269,23 +282,23 @@ function readStoredAppearance(): StoredAppearance {
         themePreset: validPreset,
         fontFamilyId: validFont,
         fontSizeScale: scaleNum,
+        siteLang: validLang,
       };
     }
 
-    // One-time migration from v3: preserve user's theme/preset/scale, upgrade legacy Hind Siliguri to Noto Sans Bengali
-    const legacyRaw = window.localStorage.getItem(LEGACY_APPEARANCE_STORAGE_KEY);
+    const legacyRaw =
+      window.localStorage.getItem(LEGACY_V5_STORAGE_KEY) ||
+      window.localStorage.getItem(LEGACY_V4_STORAGE_KEY) ||
+      window.localStorage.getItem(LEGACY_V3_STORAGE_KEY);
     if (legacyRaw) {
       const parsed = JSON.parse(legacyRaw) as Partial<StoredAppearance>;
       const validTheme: AppTheme = parsed.theme === 'light' || parsed.theme === 'dark' ? parsed.theme : 'light';
       const validPreset = THEME_PRESETS.some((p) => p.id === parsed.themePreset)
         ? (parsed.themePreset as ThemePresetId)
         : 'apex-academy';
+      const chosenObj = SITE_FONT_OPTIONS.find((f) => f.id === parsed.fontFamilyId);
       const migratedFont: SiteFontId =
-        parsed.fontFamilyId &&
-        parsed.fontFamilyId !== 'hind-siliguri' &&
-        SITE_FONT_OPTIONS.some((f) => f.id === parsed.fontFamilyId)
-          ? (parsed.fontFamilyId as SiteFontId)
-          : 'noto-sans-bengali';
+        chosenObj && chosenObj.category === 'global' ? chosenObj.id : 'inter';
       const scaleNum = typeof parsed.fontSizeScale === 'number' && Number.isFinite(parsed.fontSizeScale)
         ? Math.min(1.25, Math.max(0.88, parsed.fontSizeScale))
         : 1.0;
@@ -294,6 +307,7 @@ function readStoredAppearance(): StoredAppearance {
         themePreset: validPreset,
         fontFamilyId: migratedFont,
         fontSizeScale: scaleNum,
+        siteLang: 'en',
       };
     }
   } catch {
@@ -318,6 +332,8 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     }
 
     root.dataset.themePreset = appearance.themePreset;
+    root.lang = appearance.siteLang;
+    root.dataset.siteLang = appearance.siteLang;
 
     const fontObj = SITE_FONT_OPTIONS.find((f) => f.id === appearance.fontFamilyId) || SITE_FONT_OPTIONS[0];
     root.style.setProperty('--site-font-family', fontObj.cssFamily);
@@ -341,6 +357,19 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     const clamped = Math.min(1.25, Math.max(0.88, Number(scale.toFixed(2))));
     setAppearance((prev) => ({ ...prev, fontSizeScale: clamped }));
   };
+  const setSiteLang = (siteLang: SiteLanguage) =>
+    setAppearance((prev) => {
+      const currentFont = SITE_FONT_OPTIONS.find((f) => f.id === prev.fontFamilyId);
+      let nextFont = prev.fontFamilyId;
+      if (siteLang === 'en' && currentFont?.category === 'bangla') {
+        nextFont = 'inter';
+      } else if (siteLang === 'bn' && currentFont?.category === 'global') {
+        nextFont = 'noto-sans-bengali';
+      }
+      return { ...prev, siteLang, fontFamilyId: nextFont };
+    });
+  const toggleSiteLang = () =>
+    setSiteLang(appearance.siteLang === 'en' ? 'bn' : 'en');
   const resetAppearance = () => setAppearance(DEFAULT_APPEARANCE);
 
   return (
@@ -352,6 +381,8 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
         setThemePreset,
         setFontFamilyId,
         setFontSizeScale,
+        setSiteLang,
+        toggleSiteLang,
         resetAppearance,
       }}
     >
@@ -362,4 +393,14 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
 
 export function useTheme() {
   return useContext(ThemeContext);
+}
+
+export function useSiteLang() {
+  const { siteLang, setSiteLang, toggleSiteLang } = useTheme();
+  return {
+    siteLang,
+    isEn: siteLang === 'en',
+    setSiteLang,
+    toggleSiteLang,
+  };
 }

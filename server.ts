@@ -605,15 +605,6 @@ async function startServer() {
   });
 
   if (process.env.NODE_ENV !== 'production') {
-<<<<<<< HEAD
-    const { createServer: createViteServer } = await import('vite');
-    const vite = await createViteServer({
-      server: {
-        middlewareMode: true,
-        hmr: process.env.DISABLE_HMR === 'true' ? false : { server: httpServer },
-      },
-      appType: 'spa',
-=======
     const hmrDisabled = process.env.DISABLE_HMR === 'true';
     const vitePromise = (async () => {
       const { createServer: createViteServer } = await import('vite');
@@ -637,7 +628,6 @@ async function startServer() {
       } catch (err) {
         next(err);
       }
->>>>>>> d747a1fac1eb7d835862b5e2e798c8bb36bdea9c
     });
   } else {
     const distDir = path.resolve(__dirname, 'dist');

@@ -395,10 +395,12 @@ export function AdminLogsSettingsPage({ mode }: { mode: 'logs' | 'settings' }) {
     themePreset,
     fontFamilyId,
     fontSizeScale,
+    siteLang,
     setTheme,
     setThemePreset,
     setFontFamilyId,
     setFontSizeScale,
+    setSiteLang,
     resetAppearance,
   } = useTheme();
   const [fontFilter, setFontFilter] = useState<'all' | 'bangla' | 'global'>('all');
@@ -423,7 +425,7 @@ export function AdminLogsSettingsPage({ mode }: { mode: 'logs' | 'settings' }) {
       resetAppearance();
       pushToast({
         title: 'UI সেটিংস রিসেট হয়েছে',
-        description: 'ডিফল্ট অ্যাপেক্স একাডেমি (নেভি ও অরেঞ্জ) থিম, Noto Sans Bengali ফন্ট এবং ১০০% সাইজ পুনরুদ্ধার করা হয়েছে।',
+        description: 'ডিফল্ট অ্যাপেক্স একাডেমি (নেভি ও অরেঞ্জ) থিম, Inter (English) ফন্ট এবং ১০০% সাইজ পুনরুদ্ধার করা হয়েছে।',
         variant: 'info',
       });
     };
@@ -500,32 +502,60 @@ export function AdminLogsSettingsPage({ mode }: { mode: 'logs' | 'settings' }) {
               </div>
             </div>
 
-            {/* Dark / Light Mode Toggle */}
-            <div className="inline-flex rounded-lg border border-[#D4A853]/30 bg-[#0A0D12] p-1">
-              <button
-                type="button"
-                onClick={() => setTheme('dark')}
-                className={`inline-flex items-center gap-1.5 rounded-md px-3.5 py-1.5 text-sm font-semibold transition-colors cursor-pointer ${
-                  theme === 'dark'
-                    ? 'gold-btn'
-                    : 'text-[#B8C0CE] hover:text-[#F5EFE2]'
-                }`}
-              >
-                <Moon className="h-4 w-4" />
-                <span>ডার্ক মোড</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setTheme('light')}
-                className={`inline-flex items-center gap-1.5 rounded-md px-3.5 py-1.5 text-sm font-semibold transition-colors cursor-pointer ${
-                  theme === 'light'
-                    ? 'gold-btn'
-                    : 'text-[#B8C0CE] hover:text-[#F5EFE2]'
-                }`}
-              >
-                <Sun className="h-4 w-4" />
-                <span>লাইট মোড</span>
-              </button>
+            <div className="flex flex-wrap items-center gap-2.5">
+              {/* Website Language Version Switcher */}
+              <div className="inline-flex rounded-lg border border-[#D4A853]/30 bg-[#0A0D12] p-1">
+                <button
+                  type="button"
+                  onClick={() => setSiteLang('bn')}
+                  className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+                    siteLang === 'bn'
+                      ? 'gold-btn'
+                      : 'text-[#B8C0CE] hover:text-[#F5EFE2]'
+                  }`}
+                >
+                  <span>বাংলা ভার্সন</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSiteLang('en')}
+                  className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+                    siteLang === 'en'
+                      ? 'gold-btn'
+                      : 'text-[#B8C0CE] hover:text-[#F5EFE2]'
+                  }`}
+                >
+                  <span>English Version</span>
+                </button>
+              </div>
+
+              {/* Dark / Light Mode Toggle */}
+              <div className="inline-flex rounded-lg border border-[#D4A853]/30 bg-[#0A0D12] p-1">
+                <button
+                  type="button"
+                  onClick={() => setTheme('dark')}
+                  className={`inline-flex items-center gap-1.5 rounded-md px-3.5 py-1.5 text-sm font-semibold transition-colors cursor-pointer ${
+                    theme === 'dark'
+                      ? 'gold-btn'
+                      : 'text-[#B8C0CE] hover:text-[#F5EFE2]'
+                  }`}
+                >
+                  <Moon className="h-4 w-4" />
+                  <span>ডার্ক মোড</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setTheme('light')}
+                  className={`inline-flex items-center gap-1.5 rounded-md px-3.5 py-1.5 text-sm font-semibold transition-colors cursor-pointer ${
+                    theme === 'light'
+                      ? 'gold-btn'
+                      : 'text-[#B8C0CE] hover:text-[#F5EFE2]'
+                  }`}
+                >
+                  <Sun className="h-4 w-4" />
+                  <span>লাইট মোড</span>
+                </button>
+              </div>
             </div>
           </div>
 

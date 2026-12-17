@@ -212,7 +212,7 @@ function OmrSheetPage({
         width: '100%',
         maxWidth: PAGE_SIZE_META[design.pageSize || 'A4'].maxWidth,
         padding: `${design.pageMarginMm}mm`,
-        fontFamily: design.bengaliFont,
+        fontFamily: `${design.englishFont}, ${design.bengaliFont}`,
       }}
     >
       <div className="border-2 border-slate-900 p-4 space-y-4">
@@ -1080,7 +1080,7 @@ export function QuestionPaperEditorPage() {
                 minHeight: PAGE_SIZE_META[pageSize].minHeight,
                 backgroundColor: design.backgroundColor || '#FFFFFF',
                 color: design.textColor || '#111827',
-                fontFamily: `${design.bengaliFont}, ${design.englishFont}`,
+                fontFamily: `${design.englishFont}, ${design.bengaliFont}`,
                 fontSize: `${design.fontSizePx}px`,
                 lineHeight: design.lineHeight,
                 textAlign: design.textAlign,
@@ -2292,6 +2292,10 @@ export function QuestionPaperEditorPage() {
               onChange={(e) => updateDesign({ bengaliFont: e.target.value })}
               className="w-34 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#112240] px-2 py-1 text-xs font-medium text-slate-800 dark:text-slate-100 focus:outline-none focus:border-[#00A859] cursor-pointer"
             >
+              <option value='"Inter", "Noto Sans Bengali", sans-serif'>Inter (English)</option>
+              <option value='"Plus Jakarta Sans", "Noto Sans Bengali", sans-serif'>Jakarta Sans (English)</option>
+              <option value='"Poppins", "Noto Sans Bengali", sans-serif'>Poppins (English)</option>
+              <option value='"Roboto", "Noto Sans Bengali", sans-serif'>Roboto (English)</option>
               <option value='"Noto Sans Bengali", sans-serif'>বাংলা (Noto)</option>
               <option value='"Noto Serif Bengali", serif'>সেরিফ বাংলা</option>
               <option value='"Tiro Bangla", serif'>তিরো বাংলা</option>

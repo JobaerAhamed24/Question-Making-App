@@ -14,6 +14,7 @@ import {
   Settings2,
 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
+import { useSiteLang } from '../../contexts/ThemeContext';
 import {
   buildClassDisplayCards,
   type ClassDisplayCard,
@@ -49,6 +50,8 @@ function getGroupIcon(code?: AcademicGroupCode, name?: string) {
 
 export function CurriculumExplorerPage({ inDashboard = false }: { inDashboard?: boolean }) {
   const { user, revision } = useAuth();
+  const { isEn } = useSiteLang();
+  const fmt = (val: string | number) => (isEn ? String(val) : toBanglaDigits(val));
   const catalogue = useMemo(
     () => questionBankService.getAcademicCatalogue(),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -172,10 +175,10 @@ export function CurriculumExplorerPage({ inDashboard = false }: { inDashboard?: 
   };
 
   const getGroupDisplayLabel = (subject: Subject): string => {
-    if (!selectedClass?.hasGroups) return 'সাধারণ পাঠ্যক্রম';
+    if (!selectedClass?.hasGroups) return isEn ? 'General Curriculum' : 'সাধারণ পাঠ্যক্রম';
     const hasSpecific =
       (subject.groupIds && subject.groupIds.length > 0) || Boolean(subject.groupId);
-    if (!hasSpecific) return 'সকল বিভাগ (সাধারণ)';
+    if (!hasSpecific) return isEn ? 'All Groups (Common)' : 'সকল বিভাগ (সাধারণ)';
     const ids =
       subject.groupIds && subject.groupIds.length > 0
         ? subject.groupIds
@@ -183,9 +186,13 @@ export function CurriculumExplorerPage({ inDashboard = false }: { inDashboard?: 
         ? [subject.groupId]
         : [];
     const names = ids
-      .map((gid) => activeGroups.find((g) => g.id === gid)?.nameBn)
+      .map((gid) => {
+        const g = activeGroups.find((grp) => grp.id === gid);
+        return isEn ? g?.name : g?.nameBn;
+      })
       .filter(Boolean);
-    return names.length > 0 ? names.join(' / ') : selectedGroup?.nameBn || '';
+    const fallbackName = isEn ? selectedGroup?.name : selectedGroup?.nameBn;
+    return names.length > 0 ? names.join(' / ') : fallbackName || '';
   };
 
   const selectedLevel = selectedCard?.educationLevel || 'secondary';
@@ -193,7 +200,7 @@ export function CurriculumExplorerPage({ inDashboard = false }: { inDashboard?: 
 
   return (
     <div
-      className={`font-bangla text-[#F3EEE3] ${
+      className={`${isEn ? 'font-sans' : 'font-bangla'} text-[#F3EEE3] ${
         inDashboard ? 'space-y-6' : 'min-h-screen bg-[#07090C]'
       }`}
     >
@@ -208,15 +215,18 @@ export function CurriculumExplorerPage({ inDashboard = false }: { inDashboard?: 
                   className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#D4A853] hover:text-[#EAC779]"
                 >
                   <ArrowLeft className="h-3.5 w-3.5" />
-                  <span>হোম পেজে ফিরে যান</span>
+                  <span>{isEn ? 'Back to Home' : 'হোম পেজে ফিরে যান'}</span>
                 </Link>
               )}
               <h1 className="font-display text-2xl sm:text-3xl font-bold gold-text-gradient text-balance">
-                শ্রেণি ১–১২ বাংলাদেশ শিক্ষা বোর্ড ও এনসিটিবি পাঠ্যক্রম
+                {isEn
+                  ? 'Class 1–12 Bangladesh Education Board & NCTB Curriculum'
+                  : 'শ্রেণি ১–১২ বাংলাদেশ শিক্ষা বোর্ড ও এনসিটিবি পাঠ্যক্রম'}
               </h1>
               <p className="text-sm sm:text-base text-[#B8C0CE] leading-relaxed">
-                প্রাথমিক (শ্রেণি ১–৫), মাধ্যমিক (শ্রেণি ৬–১০) এবং উচ্চ মাধ্যমিক (শ্রেণি ১১–১২) স্তরের পূর্ণাঙ্গ বিষয় তালিকা।
-                শ্রেণি ৯–১২ এর জন্য বিজ্ঞান, মানবিক ও ব্যবসায় শিক্ষা বিভাগ অনুযায়ী আবশ্যিক, বিভাগভিত্তিক, ঐচ্ছিক ও চতুর্থ বিষয় আলাদাভাবে দেখুন।
+                {isEn
+                  ? 'Complete subject directory for Primary (Class 1–5), Secondary (Class 6–10), and Higher Secondary (Class 11–12). Explore compulsory, group, optional, and fourth subjects across Science, Humanities, and Business Studies for Classes 9–12.'
+                  : 'প্রাথমিক (শ্রেণি ১–৫), মাধ্যমিক (শ্রেণি ৬–১০) এবং উচ্চ মাধ্যমিক (শ্রেণি ১১–১২) স্তরের পূর্ণাঙ্গ বিষয় তালিকা। শ্রেণি ৯–১২ এর জন্য বিজ্ঞান, মানবিক ও ব্যবসায় শিক্ষা বিভাগ অনুযায়ী আবশ্যিক, বিভাগভিত্তিক, ঐচ্ছিক ও চতুর্থ বিষয় আলাদাভাবে দেখুন।'}
               </p>
             </div>
 
@@ -227,7 +237,7 @@ export function CurriculumExplorerPage({ inDashboard = false }: { inDashboard?: 
                   className="inline-flex items-center gap-2 rounded-lg gold-btn px-4 py-2.5 text-sm font-bold whitespace-nowrap shrink-0"
                 >
                   <Settings2 className="h-4 w-4" />
-                  <span>পাঠ্যক্রম পরিচালনা</span>
+                  <span>{isEn ? 'Manage Curriculum' : 'পাঠ্যক্রম পরিচালনা'}</span>
                 </Link>
               )}
               <Link
@@ -235,7 +245,15 @@ export function CurriculumExplorerPage({ inDashboard = false }: { inDashboard?: 
                 className="inline-flex items-center gap-2 rounded-lg gold-outline-btn px-4 py-2.5 text-sm font-semibold whitespace-nowrap shrink-0"
               >
                 <BookOpen className="h-4 w-4 text-[#D4A853]" />
-                <span>{user ? 'প্রশ্নব্যাংক খুলুন' : 'লাইভ পরীক্ষা দেখুন'}</span>
+                <span>
+                  {user
+                    ? isEn
+                      ? 'Open Question Bank'
+                      : 'প্রশ্নব্যাংক খুলুন'
+                    : isEn
+                    ? 'View Live Exams'
+                    : 'লাইভ পরীক্ষা দেখুন'}
+                </span>
               </Link>
             </div>
           </div>
@@ -243,16 +261,20 @@ export function CurriculumExplorerPage({ inDashboard = false }: { inDashboard?: 
           {/* Summary Metrics & Level Segmented Filter */}
           <div className="mt-6 flex flex-col gap-4 border-t border-[#D4A853]/18 pt-5 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex flex-wrap items-center gap-2 text-xs text-[#9DA6B5] tabular-nums">
-              <span>মোট শ্রেণি: {toBanglaDigits(activeClasses.length)}</span>
+              <span>
+                {isEn ? 'Total Classes:' : 'মোট শ্রেণি:'} {fmt(activeClasses.length)}
+              </span>
               <span aria-hidden="true">·</span>
-              <span>সক্রিয় বিষয়: {toBanglaDigits(activeSubjects.length)}</span>
+              <span>
+                {isEn ? 'Active Subjects:' : 'সক্রিয় বিষয়:'} {fmt(activeSubjects.length)}
+              </span>
               <span aria-hidden="true">·</span>
-              <span>বিভাগভিত্তিক শ্রেণি: ৯ম–১২শ</span>
+              <span>{isEn ? 'Group Classes: 9–12' : 'বিভাগভিত্তিক শ্রেণি: ৯ম–১২শ'}</span>
             </div>
 
             <div
               role="tablist"
-              aria-label="শিক্ষা স্তর নির্বাচন"
+              aria-label={isEn ? 'Select education level' : 'শিক্ষা স্তর নির্বাচন'}
               className="flex flex-wrap items-center gap-1.5 rounded-lg border border-[#D4A853]/25 bg-[#0A0D12] p-1"
             >
               <button
@@ -266,7 +288,7 @@ export function CurriculumExplorerPage({ inDashboard = false }: { inDashboard?: 
                     : 'text-[#B8C0CE] hover:text-[#F5EFE2]'
                 }`}
               >
-                সকল স্তর (১–১২)
+                {isEn ? 'All Levels (1–12)' : 'সকল স্তর (১–১২)'}
               </button>
               {LEVEL_ORDER.map((lvl) => {
                 const meta = EDUCATION_LEVEL_LABELS[lvl];
@@ -287,7 +309,9 @@ export function CurriculumExplorerPage({ inDashboard = false }: { inDashboard?: 
                         : 'text-[#B8C0CE] hover:text-[#F5EFE2]'
                     }`}
                   >
-                    {meta.nameBn} ({meta.rangeLabelBn})
+                    {isEn
+                      ? `${meta.name} (${meta.rangeLabel})`
+                      : `${meta.nameBn} (${meta.rangeLabelBn})`}
                   </button>
                 );
               })}
@@ -296,7 +320,7 @@ export function CurriculumExplorerPage({ inDashboard = false }: { inDashboard?: 
         </section>
 
         {/* Step 1: Class Cards Organized by 3 Education Levels (Class 9-10 & 11-12 as single cards) */}
-        <section aria-label="শ্রেণি নির্বাচন" className="space-y-6">
+        <section aria-label={isEn ? 'Select class' : 'শ্রেণি নির্বাচন'} className="space-y-6">
           {groupedClasses.map((section) => {
             const gridCols =
               section.cards.length === 1
@@ -311,14 +335,16 @@ export function CurriculumExplorerPage({ inDashboard = false }: { inDashboard?: 
                   <div className="flex items-center gap-2.5">
                     <GraduationCap className="h-4 w-4 text-[#D4A853] shrink-0" />
                     <h2 className="font-display text-lg font-bold text-[#F5EFE2]">
-                      {section.meta.nameBn}
+                      {isEn ? section.meta.name : section.meta.nameBn}
                     </h2>
                     <span className="text-xs text-[#9DA6B5]">
-                      {section.meta.name} · {section.meta.rangeLabelBn}
+                      {isEn
+                        ? `${section.meta.nameBn} · ${section.meta.rangeLabel}`
+                        : `${section.meta.name} · ${section.meta.rangeLabelBn}`}
                     </span>
                   </div>
                   <span className="text-xs font-mono text-[#D4A853] tabular-nums">
-                    {toBanglaDigits(section.cards.length)}টি কার্ড
+                    {isEn ? `${section.cards.length} cards` : `${toBanglaDigits(section.cards.length)}টি কার্ড`}
                   </span>
                 </div>
 
@@ -342,7 +368,7 @@ export function CurriculumExplorerPage({ inDashboard = false }: { inDashboard?: 
                       >
                         <div className="flex items-start justify-between gap-2">
                           <span className="font-mono text-xs font-bold text-[#D4A853] tabular-nums">
-                            {card.name}
+                            {isEn ? card.nameBn : card.name}
                           </span>
                           <ChevronRight
                             className={`h-4 w-4 shrink-0 transition-transform ${
@@ -359,12 +385,16 @@ export function CurriculumExplorerPage({ inDashboard = false }: { inDashboard?: 
                               isSelected ? 'text-[#EAC779]' : 'text-[#F5EFE2]'
                             }`}
                           >
-                            {card.nameBn}
+                            {isEn ? card.name : card.nameBn}
                           </p>
                           <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs text-[#9DA6B5] tabular-nums">
-                            <span>{section.meta.nameBn}</span>
+                            <span>{isEn ? section.meta.name : section.meta.nameBn}</span>
                             <span aria-hidden="true">·</span>
-                            <span>{toBanglaDigits(clsSubjectCount)} বিষয়</span>
+                            <span>
+                              {isEn
+                                ? `${clsSubjectCount} subjects`
+                                : `${toBanglaDigits(clsSubjectCount)} বিষয়`}
+                            </span>
                           </div>
                         </div>
                       </button>
@@ -379,25 +409,31 @@ export function CurriculumExplorerPage({ inDashboard = false }: { inDashboard?: 
         {/* Step 2: Active Class Workspace (Group Selection ONLY for Class 9–12 + Subject List) */}
         {selectedCard && selectedClass && (
           <section
-            aria-label="নির্বাচিত শ্রেণির বিষয় তালিকা"
+            aria-label={isEn ? 'Selected class subject directory' : 'নির্বাচিত শ্রেণির বিষয় তালিকা'}
             className="obsidian-card rounded-xl p-5 sm:p-6 space-y-6"
           >
             {/* Active Class Header */}
             <div className="flex flex-col gap-3 border-b border-[#D4A853]/18 pb-4 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <div className="flex flex-wrap items-center gap-2 text-xs text-[#D4A853]">
-                  <span>{selectedLevelMeta.nameBn}</span>
+                  <span>{isEn ? selectedLevelMeta.name : selectedLevelMeta.nameBn}</span>
                   <span aria-hidden="true">·</span>
-                  <span>{selectedCard.name}</span>
+                  <span>{isEn ? selectedCard.nameBn : selectedCard.name}</span>
                   <span aria-hidden="true">·</span>
                   <span>
                     {selectedCard.hasGroups
-                      ? 'বিভাগভিত্তিক পাঠ্যক্রম (বিজ্ঞান / মানবিক / ব্যবসায় শিক্ষা)'
+                      ? isEn
+                        ? 'Group-based Curriculum (Science / Humanities / Business Studies)'
+                        : 'বিভাগভিত্তিক পাঠ্যক্রম (বিজ্ঞান / মানবিক / ব্যবসায় শিক্ষা)'
+                      : isEn
+                      ? 'Common Curriculum (Uniform for all students)'
                       : 'সাধারণ পাঠ্যক্রম (সকল শিক্ষার্থীর জন্য অভিন্ন)'}
                   </span>
                 </div>
                 <h2 className="mt-1 font-display text-2xl font-bold text-[#F5EFE2]">
-                  {selectedCard.nameBn} — বিষয় তালিকা
+                  {isEn
+                    ? `${selectedCard.name} — Subject List`
+                    : `${selectedCard.nameBn} — বিষয় তালিকা`}
                 </h2>
               </div>
 
@@ -411,7 +447,15 @@ export function CurriculumExplorerPage({ inDashboard = false }: { inDashboard?: 
                   className="inline-flex items-center gap-1.5 rounded-lg gold-outline-btn px-3.5 py-2 text-xs font-semibold whitespace-nowrap shrink-0"
                 >
                   <Compass className="h-3.5 w-3.5 text-[#D4A853]" />
-                  <span>{user ? 'এই শ্রেণির প্রশ্নব্যাংক' : 'লাইভ পরীক্ষা দেখুন'}</span>
+                  <span>
+                    {user
+                      ? isEn
+                        ? 'Question Bank for Class'
+                        : 'এই শ্রেণির প্রশ্নব্যাংক'
+                      : isEn
+                      ? 'View Live Exams'
+                      : 'লাইভ পরীক্ষা দেখুন'}
+                  </span>
                 </Link>
               </div>
             </div>
@@ -422,10 +466,12 @@ export function CurriculumExplorerPage({ inDashboard = false }: { inDashboard?: 
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h3 className="text-sm font-bold text-[#EAC779] flex items-center gap-2">
                     <Layers className="h-4 w-4" />
-                    <span>বিভাগ নির্বাচন করুন (শ্রেণি ৯–১২)</span>
+                    <span>{isEn ? 'Select Academic Group (Class 9–12)' : 'বিভাগ নির্বাচন করুন (শ্রেণি ৯–১২)'}</span>
                   </h3>
                   <span className="text-xs text-[#9DA6B5]">
-                    নির্বাচিত বিভাগের সাধারণ আবশ্যিক, বিভাগভিত্তিক, ঐচ্ছিক ও চতুর্থ বিষয় একত্রে দেখানো হয়েছে
+                    {isEn
+                      ? 'Compulsory, group, optional, and fourth subjects for the selected stream'
+                      : 'নির্বাচিত বিভাগের সাধারণ আবশ্যিক, বিভাগভিত্তিক, ঐচ্ছিক ও চতুর্থ বিষয় একত্রে দেখানো হয়েছে'}
                   </span>
                 </div>
 
@@ -462,12 +508,12 @@ export function CurriculumExplorerPage({ inDashboard = false }: { inDashboard?: 
                             {getGroupIcon(grp.code, grp.name)}
                           </div>
                           <div className="min-w-0">
-                            <p className="text-base font-bold truncate">{grp.nameBn}</p>
-                            <p className="text-xs text-[#9DA6B5] truncate">{grp.name}</p>
+                            <p className="text-base font-bold truncate">{isEn ? grp.name : grp.nameBn}</p>
+                            <p className="text-xs text-[#9DA6B5] truncate">{isEn ? grp.nameBn : grp.name}</p>
                           </div>
                         </div>
                         <span className="font-mono text-xs font-semibold text-[#EAC779] tabular-nums shrink-0">
-                          {toBanglaDigits(grpCount)} বিষয়
+                          {isEn ? `${grpCount} subj` : `${toBanglaDigits(grpCount)} বিষয়`}
                         </span>
                       </button>
                     );
@@ -484,24 +530,28 @@ export function CurriculumExplorerPage({ inDashboard = false }: { inDashboard?: 
                   type="search"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="বিষয়ের নাম বা কোড দিয়ে খুঁজুন (যেমন: Physics, 136, গণিত)..."
-                  aria-label="বিষয়ের নাম বা কোড দিয়ে অনুসন্ধান"
+                  placeholder={
+                    isEn
+                      ? 'Search by subject name or code (e.g., Physics, 136)...'
+                      : 'বিষয়ের নাম বা কোড দিয়ে খুঁজুন (যেমন: Physics, 136, গণিত)...'
+                  }
+                  aria-label={isEn ? 'Search by subject name or code' : 'বিষয়ের নাম বা কোড দিয়ে অনুসন্ধান'}
                   className="w-full rounded-lg border border-[#D4A853]/28 bg-[#0E1219] py-2 pl-9 pr-3 text-sm text-[#F5EFE2] placeholder-[#7C8594] focus:border-[#EAC779] focus:outline-none"
                 />
               </div>
 
               <div
                 role="group"
-                aria-label="বিষয়ের ধরন অনুযায়ী ফিল্টার"
+                aria-label={isEn ? 'Filter by subject category' : 'বিষয়ের ধরন অনুযায়ী ফিল্টার'}
                 className="flex flex-wrap items-center gap-1.5"
               >
                 {(
                   [
-                    { key: 'all', label: 'সকল' },
-                    { key: 'compulsory', label: 'আবশ্যিক' },
-                    { key: 'group', label: 'বিভাগভিত্তিক' },
-                    { key: 'optional', label: 'ঐচ্ছিক' },
-                    { key: 'fourth', label: 'চতুর্থ বিষয়' },
+                    { key: 'all', label: isEn ? 'All' : 'সকল' },
+                    { key: 'compulsory', label: isEn ? 'Compulsory' : 'আবশ্যিক' },
+                    { key: 'group', label: isEn ? 'Group' : 'বিভাগভিত্তিক' },
+                    { key: 'optional', label: isEn ? 'Optional' : 'ঐচ্ছিক' },
+                    { key: 'fourth', label: isEn ? 'Fourth Subject' : 'চতুর্থ বিষয়' },
                   ] as const
                 ).map((item) => {
                   const active = categoryFilter === item.key;
@@ -518,7 +568,7 @@ export function CurriculumExplorerPage({ inDashboard = false }: { inDashboard?: 
                           : 'border-[#D4A853]/25 bg-[#0E1219] text-[#B8C0CE] hover:border-[#EAC779] hover:text-[#F5EFE2]'
                       }`}
                     >
-                      {item.label} ({toBanglaDigits(count)})
+                      {item.label} ({fmt(count)})
                     </button>
                   );
                 })}
@@ -529,10 +579,14 @@ export function CurriculumExplorerPage({ inDashboard = false }: { inDashboard?: 
             {filteredSubjects.length === 0 ? (
               <div className="rounded-xl border border-dashed border-[#D4A853]/25 bg-[#090C11] p-10 text-center space-y-3">
                 <p className="text-base font-semibold text-[#F5EFE2]">
-                  নির্বাচিত ফিল্টারে কোনো বিষয় পাওয়া যায়নি
+                  {isEn
+                    ? 'No subjects match the active filters'
+                    : 'নির্বাচিত ফিল্টারে কোনো বিষয় পাওয়া যায়নি'}
                 </p>
                 <p className="text-sm text-[#9DA6B5]">
-                  অনুসন্ধান শব্দ বা ক্যাটাগরি ফিল্টার পরিবর্তন করে পুনরায় চেষ্টা করুন।
+                  {isEn
+                    ? 'Try updating your search term or category filter.'
+                    : 'অনুসন্ধান শব্দ বা ক্যাটাগরি ফিল্টার পরিবর্তন করে পুনরায় চেষ্টা করুন।'}
                 </p>
                 <button
                   type="button"
@@ -542,7 +596,7 @@ export function CurriculumExplorerPage({ inDashboard = false }: { inDashboard?: 
                   }}
                   className="inline-flex items-center rounded-lg gold-outline-btn px-4 py-2 text-xs font-semibold cursor-pointer"
                 >
-                  ফিল্টার রিসেট করুন
+                  {isEn ? 'Reset Filters' : 'ফিল্টার রিসেট করুন'}
                 </button>
               </div>
             ) : (
@@ -558,28 +612,30 @@ export function CurriculumExplorerPage({ inDashboard = false }: { inDashboard?: 
                       <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0 space-y-1">
                           <div className="flex items-center gap-2 text-xs text-[#9DA6B5] font-mono tabular-nums">
-                            <span>{toBanglaDigits(String(idx + 1).padStart(2, '0'))}</span>
+                            <span>{fmt(String(idx + 1).padStart(2, '0'))}</span>
                             <span aria-hidden="true">·</span>
-                            <span className="text-[#D4A853] font-semibold">কোড: {sub.code}</span>
+                            <span className="text-[#D4A853] font-semibold">
+                              {isEn ? `Code: ${sub.code}` : `কোড: ${sub.code}`}
+                            </span>
                           </div>
                           <h4 className="text-base font-bold text-[#F5EFE2] leading-snug">
-                            {sub.nameBn}
+                            {isEn ? sub.name : sub.nameBn}
                           </h4>
-                          <p className="text-xs text-[#9DA6B5]">{sub.name}</p>
+                          <p className="text-xs text-[#9DA6B5]">{isEn ? sub.nameBn : sub.name}</p>
                         </div>
 
                         <span
                           className={`rounded border px-2 py-0.5 text-xs font-semibold whitespace-nowrap shrink-0 ${CATEGORY_STYLES[cat]}`}
                         >
-                          {catMeta.nameBn}
+                          {isEn ? catMeta.name : catMeta.nameBn}
                         </span>
                       </div>
 
                       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#D4A853]/12 pt-2.5 text-xs text-[#9DA6B5]">
                         <span>
-                          {selectedCard.nameBn} · {getGroupDisplayLabel(sub)}
+                          {isEn ? selectedCard.name : selectedCard.nameBn} · {getGroupDisplayLabel(sub)}
                         </span>
-                        <span className="text-[#B8C0CE]">{catMeta.name}</span>
+                        <span className="text-[#B8C0CE]">{isEn ? catMeta.nameBn : catMeta.name}</span>
                       </div>
                     </div>
                   );

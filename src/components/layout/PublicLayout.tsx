@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { Menu, Moon, ShieldCheck, Sun, X } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
-import { useTheme } from '../../contexts/ThemeContext';
+import { useSiteLang, useTheme } from '../../contexts/ThemeContext';
 import { isSupabaseConfigured } from '../../lib/supabaseClient';
 import { questionBankService } from '../../services/questionBankService';
 
@@ -44,6 +44,7 @@ function BrandCrest() {
 export function PublicLayout() {
   const { user, enterQuickAdmin } = useAuth();
   const { theme, toggleTheme } = useTheme();
+  const { isEn, setSiteLang } = useSiteLang();
   const navigate = useNavigate();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [enteringAdmin, setEnteringAdmin] = useState(false);
@@ -67,27 +68,57 @@ export function PublicLayout() {
       : '/dashboard'
     : '/login';
 
-  // Desktop Navigation Items
-  const desktopNavItems = [
-    { to: '/', label: 'হোম', end: true },
-    { to: '/question-create', label: 'প্রশ্ন তৈরি' },
-    { to: '/slides', label: 'স্লাইড তৈরি' },
-    { to: '/exams', label: 'লাইভ পরীক্ষা' },
-    { to: '/learning', label: 'লার্নিং হাব' },
-    { to: '/kids-game', label: 'কিডস গেম' },
-    { to: accountTarget, label: user ? (user.role === 'admin' ? 'অ্যাডমিন প্যানেল' : 'আমার অ্যাকাউন্ট') : 'আমার অ্যাকাউন্ট' },
-  ];
+  const brandLabel = isEn
+    ? siteSettings.brandName === 'প্রশ্নব্যাংক' || !siteSettings.brandName
+      ? 'PrashnoBank'
+      : siteSettings.brandName
+    : siteSettings.brandName || 'প্রশ্নব্যাংক';
 
-  // Mobile Drawer Navigation Items (No Admin Panel in mobile navbar)
-  const mobileNavItems = [
-    { to: '/', label: 'হোম', end: true },
-    { to: '/question-create', label: 'প্রশ্ন তৈরি' },
-    { to: '/slides', label: 'স্লাইড তৈরি' },
-    { to: '/exams', label: 'লাইভ পরীক্ষা' },
-    { to: '/learning', label: 'লার্নিং হাব' },
-    { to: '/kids-game', label: 'কিডস গেম' },
-    { to: user ? '/dashboard' : '/login', label: 'আমার অ্যাকাউন্ট' },
-  ];
+  const desktopNavItems = isEn
+    ? [
+        { to: '/', label: 'Home', end: true },
+        { to: '/question-create', label: 'Question Maker' },
+        { to: '/slides', label: 'Slide Maker' },
+        { to: '/exams', label: 'Live Exams' },
+        { to: '/learning', label: 'Learning Hub' },
+        { to: '/kids-game', label: 'Kids Math' },
+        {
+          to: accountTarget,
+          label: user ? (user.role === 'admin' ? 'Admin Panel' : 'My Account') : 'My Account',
+        },
+      ]
+    : [
+        { to: '/', label: 'হোম', end: true },
+        { to: '/question-create', label: 'প্রশ্ন তৈরি' },
+        { to: '/slides', label: 'স্লাইড তৈরি' },
+        { to: '/exams', label: 'লাইভ পরীক্ষা' },
+        { to: '/learning', label: 'লার্নিং হাব' },
+        { to: '/kids-game', label: 'কিডস গেম' },
+        {
+          to: accountTarget,
+          label: user ? (user.role === 'admin' ? 'অ্যাডমিন প্যানেল' : 'আমার অ্যাকাউন্ট') : 'আমার অ্যাকাউন্ট',
+        },
+      ];
+
+  const mobileNavItems = isEn
+    ? [
+        { to: '/', label: 'Home', end: true },
+        { to: '/question-create', label: 'Question Maker' },
+        { to: '/slides', label: 'Slide Maker' },
+        { to: '/exams', label: 'Live Exams' },
+        { to: '/learning', label: 'Learning Hub' },
+        { to: '/kids-game', label: 'Kids Math' },
+        { to: user ? '/dashboard' : '/login', label: 'My Account' },
+      ]
+    : [
+        { to: '/', label: 'হোম', end: true },
+        { to: '/question-create', label: 'প্রশ্ন তৈরি' },
+        { to: '/slides', label: 'স্লাইড তৈরি' },
+        { to: '/exams', label: 'লাইভ পরীক্ষা' },
+        { to: '/learning', label: 'লার্নিং হাব' },
+        { to: '/kids-game', label: 'কিডস গেম' },
+        { to: user ? '/dashboard' : '/login', label: 'আমার অ্যাকাউন্ট' },
+      ];
 
   const isLight = theme === 'light';
 
@@ -113,13 +144,13 @@ export function PublicLayout() {
           >
             <BrandCrest />
             <span className="font-display text-lg sm:text-xl font-bold tracking-tight gold-text-gradient">
-              {siteSettings.brandName || 'প্রশ্নব্যাংক'}
+              {brandLabel}
             </span>
           </Link>
 
           {/* Main Navigation Items (Desktop) */}
           <nav
-            aria-label="প্রধান নেভিগেশন"
+            aria-label={isEn ? 'Primary Navigation' : 'প্রধান নেভিগেশন'}
             className={`hidden xl:flex items-center gap-4 2xl:gap-6 text-sm font-medium ${
               isLight ? 'text-[#1E293B]' : 'text-[#CBD5E1]'
             }`}
@@ -144,13 +175,58 @@ export function PublicLayout() {
             ))}
           </nav>
 
-          {/* Right controls: Theme Toggle + Desktop Admin + Auth + Mobile Menu */}
+          {/* Right controls: Bangla/English 2-Version Toggle + Theme Toggle + Admin + Auth + Mobile Menu */}
           <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+            <div
+              role="group"
+              aria-label={isEn ? 'Language & Font Version' : 'বাংলা ও ইংলিশ ভার্সন'}
+              className={`inline-flex items-center rounded-lg border p-0.5 text-xs font-bold shrink-0 ${
+                isLight
+                  ? 'border-slate-200 bg-slate-100/90'
+                  : 'border-[#D4A853]/30 bg-[#0E1117]'
+              }`}
+            >
+              <button
+                type="button"
+                onClick={() => setSiteLang('bn')}
+                className={`rounded-md px-2 py-1.5 transition-colors cursor-pointer whitespace-nowrap ${
+                  !isEn
+                    ? 'gold-btn'
+                    : isLight
+                      ? 'text-slate-600 hover:text-slate-900'
+                      : 'text-[#CBD5E1] hover:text-white'
+                }`}
+              >
+                বাংলা
+              </button>
+              <button
+                type="button"
+                onClick={() => setSiteLang('en')}
+                className={`rounded-md px-2 py-1.5 transition-colors cursor-pointer whitespace-nowrap ${
+                  isEn
+                    ? 'gold-btn'
+                    : isLight
+                      ? 'text-slate-600 hover:text-slate-900'
+                      : 'text-[#CBD5E1] hover:text-white'
+                }`}
+              >
+                EN
+              </button>
+            </div>
+
             <button
               type="button"
               onClick={toggleTheme}
-              aria-label={isLight ? 'ডার্ক মোড চালু করুন' : 'লাইট মোড চালু করুন'}
-              title={isLight ? 'ডার্ক মোড' : 'লাইট মোড'}
+              aria-label={
+                isLight
+                  ? isEn
+                    ? 'Enable Dark Mode'
+                    : 'ডার্ক মোড চালু করুন'
+                  : isEn
+                    ? 'Enable Light Mode'
+                    : 'লাইট মোড চালু করুন'
+              }
+              title={isLight ? (isEn ? 'Dark Mode' : 'ডার্ক মোড') : isEn ? 'Light Mode' : 'লাইট মোড'}
               className={`inline-flex items-center justify-center rounded-lg border p-2 transition-colors cursor-pointer min-h-[38px] min-w-[38px] ${
                 isLight
                   ? 'border-slate-200 bg-slate-50 text-[#0B1A33] hover:bg-slate-100'
@@ -160,47 +236,62 @@ export function PublicLayout() {
               {isLight ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}
             </button>
 
-      {/* Offline builds may offer demo admin access; Supabase builds require a verified login. */}
-      {!isSupabaseConfigured && (
-        <button
-          type="button"
-          onClick={handleQuickAdminAccess}
-          disabled={enteringAdmin}
-          title="ডেমো অ্যাডমিন প্যানেলে প্রবেশ করুন"
-          className="hidden lg:inline-flex items-center gap-1.5 rounded-lg gold-outline-btn px-3 py-2 text-sm font-semibold whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-60"
-        >
-          <ShieldCheck className="h-4 w-4 text-[#EAC779]" />
-          <span>{enteringAdmin ? 'প্রবেশ হচ্ছে...' : 'অ্যাডমিন'}</span>
-        </button>
-      )}
+            {!isSupabaseConfigured && (
+              <button
+                type="button"
+                onClick={handleQuickAdminAccess}
+                disabled={enteringAdmin}
+                title={isEn ? 'Enter Demo Admin Panel' : 'ডেমো অ্যাডমিন প্যানেলে প্রবেশ করুন'}
+                className="hidden lg:inline-flex items-center gap-1.5 rounded-lg gold-outline-btn px-3 py-2 text-sm font-semibold whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-60"
+              >
+                <ShieldCheck className="h-4 w-4 text-[#EAC779]" />
+                <span>
+                  {enteringAdmin
+                    ? isEn
+                      ? 'Opening...'
+                      : 'প্রবেশ হচ্ছে...'
+                    : isEn
+                      ? 'Admin'
+                      : 'অ্যাডমিন'}
+                </span>
+              </button>
+            )}
 
             {!user ? (
               <Link
                 to="/login"
                 className="hidden sm:inline-flex items-center justify-center rounded-lg gold-btn px-4 py-2 text-sm font-bold whitespace-nowrap shrink-0"
               >
-                লগইন
+                {isEn ? 'Sign In' : 'লগইন'}
               </Link>
             ) : user.role === 'admin' ? (
               <Link
                 to="/admin"
                 className="hidden lg:inline-flex items-center justify-center rounded-lg gold-btn px-4 py-2 text-sm font-bold whitespace-nowrap shrink-0"
               >
-                অ্যাডমিন কনসোল
+                {isEn ? 'Admin Console' : 'অ্যাডমিন কনসোল'}
               </Link>
             ) : (
               <Link
                 to="/dashboard"
                 className="hidden sm:inline-flex items-center justify-center rounded-lg gold-btn px-4 py-2 text-sm font-bold whitespace-nowrap shrink-0"
               >
-                ড্যাশবোর্ড
+                {isEn ? 'Dashboard' : 'ড্যাশবোর্ড'}
               </Link>
             )}
 
             <button
               type="button"
               onClick={() => setMobileMenuOpen((v) => !v)}
-              aria-label={mobileMenuOpen ? 'মেনু বন্ধ করুন' : 'মেনু খুলুন'}
+              aria-label={
+                mobileMenuOpen
+                  ? isEn
+                    ? 'Close menu'
+                    : 'মেনু বন্ধ করুন'
+                  : isEn
+                    ? 'Open menu'
+                    : 'মেনু খুলুন'
+              }
               aria-expanded={mobileMenuOpen}
               className={`xl:hidden inline-flex items-center justify-center rounded-lg border p-2 min-h-[40px] min-w-[40px] cursor-pointer ${
                 isLight
@@ -213,7 +304,7 @@ export function PublicLayout() {
           </div>
         </div>
 
-        {/* Mobile / Tablet navigation drawer (No Admin Panel links) */}
+        {/* Mobile / Tablet navigation drawer */}
         {mobileMenuOpen && (
           <div
             className={`xl:hidden border-t px-4 py-4 space-y-1.5 ${
@@ -248,7 +339,7 @@ export function PublicLayout() {
                   onClick={() => setMobileMenuOpen(false)}
                   className="inline-flex items-center justify-center rounded-lg gold-btn px-4 py-2 text-sm font-bold"
                 >
-                  লগইন করুন
+                  {isEn ? 'Sign In' : 'লগইন করুন'}
                 </Link>
               ) : (
                 <Link
@@ -256,7 +347,7 @@ export function PublicLayout() {
                   onClick={() => setMobileMenuOpen(false)}
                   className="inline-flex items-center justify-center rounded-lg gold-btn px-4 py-2 text-sm font-bold"
                 >
-                  ড্যাশবোর্ড
+                  {isEn ? 'Dashboard' : 'ড্যাশবোর্ড'}
                 </Link>
               )}
               <Link
@@ -264,7 +355,7 @@ export function PublicLayout() {
                 onClick={() => setMobileMenuOpen(false)}
                 className="inline-flex items-center justify-center rounded-lg gold-outline-btn px-3.5 py-2 text-sm font-medium"
               >
-                মূল্য তালিকা
+                {isEn ? 'Pricing' : 'মূল্য তালিকা'}
               </Link>
             </div>
           </div>
@@ -288,51 +379,101 @@ export function PublicLayout() {
               <Link to="/" className="inline-flex items-center gap-2.5">
                 <BrandCrest />
                 <span className="font-display text-xl font-bold gold-text-gradient">
-                  {siteSettings.brandName || 'প্রশ্নব্যাংক'}
+                  {brandLabel}
                 </span>
               </Link>
               <p className={`mt-3 text-sm leading-relaxed ${isLight ? 'text-[#4B5563]' : 'text-[#9DA6B5]'}`}>
-                একাডেমিক (শ্রেণি ১–১২), ভর্তি পরীক্ষা, ফ্রি লার্নিং হাব, কিডস গেম, স্লাইড তৈরি ও লাইভ পরীক্ষার সমন্বিত শিক্ষামূলক প্ল্যাটফর্ম।
+                {isEn
+                  ? 'Unified educational platform for Academic (Classes 1–12), Admission prep, Free Learning Hub, Kids Math, Auto Slide Maker, and Live Exams.'
+                  : 'একাডেমিক (শ্রেণি ১–১২), ভর্তি পরীক্ষা, ফ্রি লার্নিং হাব, কিডস গেম, স্লাইড তৈরি ও লাইভ পরীক্ষার সমন্বিত শিক্ষামূলক প্ল্যাটফর্ম।'}
               </p>
             </div>
             <div>
               <h3 className={`text-sm font-bold tracking-wide ${isLight ? 'text-[#7C5616]' : 'text-[#EAC779]'}`}>
-                প্ল্যাটফর্ম মডিউল
+                {isEn ? 'Platform Modules' : 'প্ল্যাটফর্ম মডিউল'}
               </h3>
               <ul className="mt-3 space-y-2 text-sm">
-                <li><Link to="/academic" className="hover:underline">একাডেমিক প্রশ্নপত্র তৈরি (১–১২)</Link></li>
-                <li><Link to="/admission" className="hover:underline">অ্যাডমিশন পরীক্ষা প্রশ্নপত্র তৈরি</Link></li>
-                <li><Link to="/learning" className="hover:underline">লার্নিং হাব (ফ্রি সমাধান)</Link></li>
-                <li><Link to="/kids-game" className="hover:underline">কিডস ম্যাথ গেম</Link></li>
-                <li><Link to="/curriculum" className="hover:underline">পাঠ্যক্রম ও বিষয়সমূহ (১–১২)</Link></li>
+                <li>
+                  <Link to="/academic" className="hover:underline">
+                    {isEn ? 'Academic Paper Maker (1–12)' : 'একাডেমিক প্রশ্নপত্র তৈরি (১–১২)'}
+                  </Link>
+                </li>
+                <li>
+                  <Link to="/admission" className="hover:underline">
+                    {isEn ? 'Admission Exam Paper Builder' : 'অ্যাডমিশন পরীক্ষা প্রশ্নপত্র তৈরি'}
+                  </Link>
+                </li>
+                <li>
+                  <Link to="/learning" className="hover:underline">
+                    {isEn ? 'Learning Hub (Free Solutions)' : 'লার্নিং হাব (ফ্রি সমাধান)'}
+                  </Link>
+                </li>
+                <li>
+                  <Link to="/kids-game" className="hover:underline">
+                    {isEn ? 'Kids Math Game' : 'কিডস ম্যাথ গেম'}
+                  </Link>
+                </li>
+                <li>
+                  <Link to="/curriculum" className="hover:underline">
+                    {isEn ? 'Curriculum & Subjects (1–12)' : 'পাঠ্যক্রম ও বিষয়সমূহ (১–১২)'}
+                  </Link>
+                </li>
               </ul>
             </div>
             <div>
               <h3 className={`text-sm font-bold tracking-wide ${isLight ? 'text-[#7C5616]' : 'text-[#EAC779]'}`}>
-                টুলস ও অ্যাকাউন্ট
+                {isEn ? 'Tools & Account' : 'টুলস ও অ্যাকাউন্ট'}
               </h3>
               <ul className="mt-3 space-y-2 text-sm">
-                <li><Link to="/slides" className="hover:underline">অটো স্লাইড তৈরি (.PPTX)</Link></li>
-                <li><Link to="/exams" className="hover:underline">লাইভ পরীক্ষা ও লিডারবোর্ড</Link></li>
-                <li><Link to="/pricing" className="hover:underline">মূল্য তালিকা ও সাবস্ক্রিপশন</Link></li>
-                <li><Link to="/how-it-works" className="hover:underline">যেভাবে কাজ করে</Link></li>
-                <li><Link to="/faq" className="hover:underline">সচরাচর জিজ্ঞাসা</Link></li>
+                <li>
+                  <Link to="/slides" className="hover:underline">
+                    {isEn ? 'Auto Slide Maker (.PPTX)' : 'অটো স্লাইড তৈরি (.PPTX)'}
+                  </Link>
+                </li>
+                <li>
+                  <Link to="/exams" className="hover:underline">
+                    {isEn ? 'Live Exams & Leaderboard' : 'লাইভ পরীক্ষা ও লিডারবোর্ড'}
+                  </Link>
+                </li>
+                <li>
+                  <Link to="/pricing" className="hover:underline">
+                    {isEn ? 'Pricing & Subscriptions' : 'মূল্য তালিকা ও সাবস্ক্রিপশন'}
+                  </Link>
+                </li>
+                <li>
+                  <Link to="/how-it-works" className="hover:underline">
+                    {isEn ? 'How It Works' : 'যেভাবে কাজ করে'}
+                  </Link>
+                </li>
+                <li>
+                  <Link to="/faq" className="hover:underline">
+                    {isEn ? 'FAQ' : 'সচরাচর জিজ্ঞাসা'}
+                  </Link>
+                </li>
               </ul>
             </div>
             <div>
               <h3 className={`text-sm font-bold tracking-wide ${isLight ? 'text-[#7C5616]' : 'text-[#EAC779]'}`}>
-                যোগাযোগ
+                {isEn ? 'Contact' : 'যোগাযোগ'}
               </h3>
               <ul className="mt-3 space-y-2 text-sm">
                 <li>{siteSettings.supportEmail}</li>
                 <li>{siteSettings.supportPhone}</li>
                 <li>{siteSettings.officeAddress}</li>
-                <li><Link to="/contact" className="font-semibold text-[#9A7229] dark:text-[#EAC779] hover:underline">বার্তা পাঠান</Link></li>
+                <li>
+                  <Link to="/contact" className="font-semibold text-[#9A7229] dark:text-[#EAC779] hover:underline">
+                    {isEn ? 'Send Message' : 'বার্তা পাঠান'}
+                  </Link>
+                </li>
               </ul>
             </div>
           </div>
           <div className="mt-10 flex flex-col gap-2 border-t border-[#D4A853]/20 pt-6 text-xs opacity-80 sm:flex-row sm:items-center sm:justify-between">
-            <p>© ২০২৬ {siteSettings.brandName || 'প্রশ্নব্যাংক'}। প্রোটোটাইপ প্রদর্শনী সংস্করণ।</p>
+            <p>
+              {isEn
+                ? `© 2026 ${brandLabel}. All rights reserved.`
+                : `© ২০২৬ ${brandLabel}। প্রোটোটাইপ প্রদর্শনী সংস্করণ।`}
+            </p>
             <p>{siteSettings.demoDisclaimer}</p>
           </div>
         </div>

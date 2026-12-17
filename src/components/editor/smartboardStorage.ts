@@ -146,7 +146,7 @@ export function drawPenCanvasItem(
   if (item.tool === 'text' && item.text) {
     const pt = item.points[0];
     const fontPx = Math.max(18, item.size * 4.5 + 10);
-    ctx.font = `700 ${fontPx}px "Noto Sans Bengali", sans-serif`;
+    ctx.font = `700 ${fontPx}px "Inter", "Plus Jakarta Sans", "Noto Sans Bengali", sans-serif`;
     ctx.textBaseline = 'top';
     ctx.fillText(item.text, pt.x * w, pt.y * h);
     ctx.restore();

@@ -13,10 +13,42 @@ import {
   X,
 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
-import { useTheme } from '../../contexts/ThemeContext';
+import { useSiteLang, useTheme } from '../../contexts/ThemeContext';
 import { useToast } from '../../contexts/ToastContext';
 import { BREADCRUMB_LABELS_BN } from '../../lib/bn';
 import { isSupabaseConfigured } from '../../lib/supabaseClient';
+
+const BREADCRUMB_LABELS_EN: Record<string, string> = {
+  dashboard: 'Dashboard',
+  classes: 'My Classes',
+  questions: 'Question Bank',
+  favorites: 'Favorites',
+  saved: 'Saved',
+  papers: 'My Papers',
+  new: 'New',
+  preview: 'Preview',
+  editor: 'Editor',
+  subscription: 'Subscription',
+  payments: 'Payments',
+  downloads: 'Downloads',
+  profile: 'Profile',
+  admin: 'Admin',
+  academic: 'Curriculum & Subjects',
+  admission: 'Admission Prep',
+  'built-in-papers': 'Built-In Papers',
+  learning: 'Learning Hub',
+  'kids-games': 'Kids Games',
+  plans: 'Subscription Plans',
+  subscribers: 'Subscribers',
+  users: 'Users',
+  website: 'Website Content',
+  logs: 'Activity Logs',
+  settings: 'UI Theme & Settings',
+  curriculum: 'Curriculum',
+  slides: 'Slide Maker',
+  exams: 'Live Exams',
+  leaderboard: 'Leaderboard',
+};
 
 export interface SidebarNavItem {
   to: string;
@@ -57,6 +89,7 @@ export function DashboardLayout({
 }) {
   const { user, logout, enterQuickAdmin } = useAuth();
   const { theme, toggleTheme } = useTheme();
+  const { isEn, setSiteLang } = useSiteLang();
   const { pushToast } = useToast();
   const navigate = useNavigate();
   const location = useLocation();
@@ -70,7 +103,11 @@ export function DashboardLayout({
 
   const handleLogout = async () => {
     await logout();
-    pushToast({ title: 'লগআউট সম্পন্ন হয়েছে', description: 'আপনার সেশন সফলভাবে বন্ধ হয়েছে।', variant: 'info' });
+    pushToast({
+      title: isEn ? 'Signed out successfully' : 'লগআউট সম্পন্ন হয়েছে',
+      description: isEn ? 'Your session has been closed.' : 'আপনার সেশন সফলভাবে বন্ধ হয়েছে।',
+      variant: 'info',
+    });
     navigate('/login');
   };
 
@@ -102,7 +139,7 @@ export function DashboardLayout({
     segments[0] === 'dashboard' || segments[0] === 'admin' ? segments.slice(1) : segments;
 
   const groupedItems = navItems.reduce<Array<{ group: string; items: SidebarNavItem[] }>>((acc, item) => {
-    const groupName = item.group || 'নেভিগেশন';
+    const groupName = item.group || (isEn ? 'Navigation' : 'নেভিগেশন');
     const existing = acc.find((g) => g.group === groupName);
     if (existing) {
       existing.items.push(item);
@@ -112,7 +149,7 @@ export function DashboardLayout({
     return acc;
   }, []);
 
-  const displayName = user?.fullName || 'শিক্ষার্থী / অতিথি';
+  const displayName = user?.fullName || (isEn ? 'Student / Guest' : 'শিক্ষার্থী / অতিথি');
   const userInitial = displayName.trim().charAt(0).toUpperCase();
 
   const renderNavContent = (isMobile = false) => (
@@ -125,7 +162,7 @@ export function DashboardLayout({
             className="inline-flex items-center gap-2 font-display text-lg font-bold tracking-tight gold-text-gradient whitespace-nowrap"
           >
             <DashboardCrest />
-            <span>প্রশ্নঘর</span>
+            <span>{isEn ? 'PrashnoGhor' : 'প্রশ্নঘর'}</span>
           </Link>
         )}
         {!isMobile ? (
@@ -200,7 +237,7 @@ export function DashboardLayout({
             className="flex w-full items-center gap-2 rounded-lg border border-[#D4A853]/25 bg-[#12161F] px-3 py-2 text-sm font-medium text-[#EAC779] hover:border-[#EAC779] transition-colors"
           >
             <Home className="h-4 w-4 shrink-0" />
-            <span>মূল ওয়েবসাইট</span>
+            <span>{isEn ? 'Main Website' : 'মূল ওয়েবসাইট'}</span>
           </Link>
         )}
         {user ? (
@@ -212,7 +249,7 @@ export function DashboardLayout({
             }`}
           >
             <LogOut className="h-4 w-4 shrink-0" />
-            {(!collapsed || isMobile) && <span>লগআউট</span>}
+            {(!collapsed || isMobile) && <span>{isEn ? 'Sign Out' : 'লগআউট'}</span>}
           </button>
         ) : (
           <Link
@@ -223,7 +260,7 @@ export function DashboardLayout({
             }`}
           >
             <LogIn className="h-4 w-4 shrink-0" />
-            {(!collapsed || isMobile) && <span>লগইন করুন</span>}
+            {(!collapsed || isMobile) && <span>{isEn ? 'Sign In' : 'লগইন করুন'}</span>}
           </Link>
         )}
       </div>
@@ -277,7 +314,7 @@ export function DashboardLayout({
                   <React.Fragment key={`${seg}-${idx}`}>
                     <ChevronRight className="h-3.5 w-3.5 text-[#6E7787] shrink-0" />
                     <span className="truncate font-medium text-[#F3EEE3]">
-                      {BREADCRUMB_LABELS_BN[seg] || seg.replace(/-/g, ' ')}
+                      {(isEn ? BREADCRUMB_LABELS_EN[seg] : BREADCRUMB_LABELS_BN[seg]) || seg.replace(/-/g, ' ')}
                     </span>
                   </React.Fragment>
                 ))}
@@ -285,10 +322,42 @@ export function DashboardLayout({
           </div>
 
           <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+            <div
+              role="group"
+              aria-label={isEn ? 'Language & Font Version' : 'বাংলা ও ইংলিশ ভার্সন'}
+              className="inline-flex items-center rounded-lg border border-[#D4A853]/30 bg-[#12161F] p-0.5 text-[11px] font-bold shrink-0"
+            >
+              <button
+                type="button"
+                onClick={() => setSiteLang('bn')}
+                className={`rounded-md px-2 py-1 transition-colors cursor-pointer whitespace-nowrap ${
+                  !isEn ? 'gold-btn' : 'text-[#CBD5E1] hover:text-white'
+                }`}
+              >
+                বাংলা
+              </button>
+              <button
+                type="button"
+                onClick={() => setSiteLang('en')}
+                className={`rounded-md px-2 py-1 transition-colors cursor-pointer whitespace-nowrap ${
+                  isEn ? 'gold-btn' : 'text-[#CBD5E1] hover:text-white'
+                }`}
+              >
+                EN
+              </button>
+            </div>
             <button
               type="button"
               onClick={toggleTheme}
-              aria-label={theme === 'light' ? 'ডার্ক মোড চালু করুন' : 'লাইট মোড চালু করুন'}
+              aria-label={
+                theme === 'light'
+                  ? isEn
+                    ? 'Enable Dark Mode'
+                    : 'ডার্ক মোড চালু করুন'
+                  : isEn
+                    ? 'Enable Light Mode'
+                    : 'লাইট মোড চালু করুন'
+              }
               className="inline-flex items-center justify-center rounded-lg border border-[#D4A853]/35 bg-[#12161F] p-1.5 text-[#EAC779] hover:border-[#EAC779] transition-colors cursor-pointer min-h-[34px] min-w-[34px]"
             >
               {theme === 'light' ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}
@@ -297,9 +366,9 @@ export function DashboardLayout({
               to="/"
               className="hidden sm:inline-block text-sm font-medium text-[#B8C0CE] hover:text-[#EAC779] transition-colors whitespace-nowrap"
             >
-              মূল ওয়েবসাইট
+              {isEn ? 'Main Website' : 'মূল ওয়েবসাইট'}
             </Link>
-            {/* Desktop Admin Switch (No Admin Panel button in mobile navbar) */}
+            {/* Desktop Admin Switch */}
             <button
               type="button"
               onClick={handleAdminSwitch}
@@ -311,10 +380,16 @@ export function DashboardLayout({
               <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
               <span>
                 {isAdminArea
-                  ? 'শিক্ষার্থী পোর্টাল'
+                  ? isEn
+                    ? 'Student Portal'
+                    : 'শিক্ষার্থী পোর্টাল'
                   : enteringAdmin
-                  ? 'প্রবেশ হচ্ছে...'
-                  : 'অ্যাডমিন প্যানেল'}
+                    ? isEn
+                      ? 'Opening...'
+                      : 'প্রবেশ হচ্ছে...'
+                    : isEn
+                      ? 'Admin Panel'
+                      : 'অ্যাডমিন প্যানেল'}
               </span>
             </button>
             <Link

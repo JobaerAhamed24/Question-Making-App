@@ -311,7 +311,7 @@ export function SlideCanvasView({
   const bgStyle: React.CSSProperties = {
     backgroundColor: config.customBgColor,
     color: config.customTextColor,
-    fontFamily: `"${config.fontFamily}", "Noto Sans Bengali", sans-serif`,
+    fontFamily: `"${config.fontFamily}", "Inter", "Noto Sans Bengali", sans-serif`,
     backgroundImage: getBgImage(),
     backgroundSize: getBgSize(),
   };

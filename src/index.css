@@ -2,10 +2,10 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
-  --font-display: var(--site-font-family, "Noto Sans Bengali", ui-sans-serif, system-ui, -apple-system, sans-serif);
-  --font-sans: var(--site-font-family, "Noto Sans Bengali", ui-sans-serif, system-ui, -apple-system, sans-serif);
-  --font-bangla: var(--site-font-family, "Noto Sans Bengali", ui-sans-serif, system-ui, -apple-system, sans-serif);
-  --font-mono: "JetBrains Mono", var(--site-font-family, "Noto Sans Bengali"), ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-display: var(--site-font-family, "Inter", "Plus Jakarta Sans", "Noto Sans Bengali", ui-sans-serif, system-ui, -apple-system, sans-serif);
+  --font-sans: var(--site-font-family, "Inter", "Plus Jakarta Sans", "Noto Sans Bengali", ui-sans-serif, system-ui, -apple-system, sans-serif);
+  --font-bangla: var(--site-font-family, "Inter", "Plus Jakarta Sans", "Noto Sans Bengali", ui-sans-serif, system-ui, -apple-system, sans-serif);
+  --font-mono: "JetBrains Mono", var(--site-font-family, "Inter", "Noto Sans Bengali"), ui-monospace, SFMono-Regular, Menlo, monospace;
 
   /* Generous, comfortable text scale for crisp Bengali readability at 100% zoom */
   --text-xs: 0.9rem;
@@ -29,7 +29,7 @@
    CUSTOM THEME PRESETS (Dynamic CSS Variables for Dark + Light Mode)
    ===================================================================== */
 :root {
-  --site-font-family: "Noto Sans Bengali", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --site-font-family: "Inter", "Plus Jakarta Sans", "Noto Sans Bengali", ui-sans-serif, system-ui, -apple-system, sans-serif;
   --ui-font-scale: 1;
 
   /* Default: Apex Academy — Deep Oxford Navy + Crisp White + Academic Orange */

@@ -28,7 +28,7 @@ import {
 import { DashboardLayout, type SidebarNavItem } from './components/layout/DashboardLayout';
 import { PublicLayout } from './components/layout/PublicLayout';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
-import { ThemeProvider } from './contexts/ThemeContext';
+import { ThemeProvider, useSiteLang } from './contexts/ThemeContext';
 import { ToastProvider } from './contexts/ToastContext';
 import { AcademicBuilderPage } from './pages/academic/AcademicBuilderPage';
 import { QuestionCreateHubPage } from './pages/academic/QuestionCreateHubPage';
@@ -105,10 +105,13 @@ import { SlideMakerPage } from './pages/slides/SlideMakerPage';
 const queryClient = new QueryClient();
 
 function SessionLoadingScreen() {
+  const { isEn } = useSiteLang();
   return (
     <div className="min-h-screen bg-[#07090C] text-[#F3EEE3] flex flex-col items-center justify-center px-4 font-bangla">
       <div className="h-8 w-8 animate-spin rounded-full border-2 border-[#D4A853] border-t-transparent" />
-      <p className="mt-3 text-sm text-[#B8C0CE]">সেশন ও অনুমোদন যাচাই হচ্ছে...</p>
+      <p className="mt-3 text-sm text-[#B8C0CE]">
+        {isEn ? 'Verifying session and permissions...' : 'সেশন ও অনুমোদন যাচাই হচ্ছে...'}
+      </p>
     </div>
   );
 }
@@ -134,7 +137,7 @@ function QuestionDetailRoute() {
   return <QuestionDetailPage questionId={questionId} />;
 }
 
-const studentNavItems: SidebarNavItem[] = [
+const studentNavItemsBn: SidebarNavItem[] = [
   { to: '/dashboard', label: 'ড্যাশবোর্ড', icon: <LayoutDashboard className="h-4 w-4" />, end: true, group: 'সার্বিক চিত্র' },
   { to: '/question-create', label: 'প্রশ্ন তৈরি', icon: <FilePlus2 className="h-4 w-4" />, group: 'সার্বিক চিত্র' },
   { to: '/slides', label: 'অটো স্লাইড মেকার', icon: <Presentation className="h-4 w-4" />, group: 'সার্বিক চিত্র' },
@@ -154,7 +157,27 @@ const studentNavItems: SidebarNavItem[] = [
   { to: '/dashboard/profile', label: 'প্রোফাইল ও গোপনীয়তা', icon: <User className="h-4 w-4" />, group: 'সাবস্ক্রিপশন সংক্রান্ত' },
 ];
 
-const adminNavItems: SidebarNavItem[] = [
+const studentNavItemsEn: SidebarNavItem[] = [
+  { to: '/dashboard', label: 'Dashboard', icon: <LayoutDashboard className="h-4 w-4" />, end: true, group: 'Overview' },
+  { to: '/question-create', label: 'Question Maker', icon: <FilePlus2 className="h-4 w-4" />, group: 'Overview' },
+  { to: '/slides', label: 'Slide Maker', icon: <Presentation className="h-4 w-4" />, group: 'Overview' },
+  { to: '/exams', label: 'Live Exams', icon: <Radio className="h-4 w-4" />, group: 'Overview' },
+  { to: '/leaderboard', label: 'Leaderboard', icon: <Trophy className="h-4 w-4" />, group: 'Overview' },
+  { to: '/learning', label: 'Learning Hub', icon: <Library className="h-4 w-4" />, group: 'Study' },
+  { to: '/kids-game', label: 'Kids Math Game', icon: <Gamepad2 className="h-4 w-4" />, group: 'Study' },
+  { to: '/dashboard/classes', label: 'My Classes', icon: <GraduationCap className="h-4 w-4" />, group: 'Study' },
+  { to: '/curriculum', label: 'Curriculum', icon: <Layers className="h-4 w-4" />, group: 'Study' },
+  { to: '/dashboard/questions', label: 'Question Bank', icon: <BookOpen className="h-4 w-4" />, group: 'Study' },
+  { to: '/dashboard/favorites', label: 'Favorites', icon: <Heart className="h-4 w-4" />, group: 'Workspace' },
+  { to: '/dashboard/saved', label: 'Saved Questions', icon: <Bookmark className="h-4 w-4" />, group: 'Workspace' },
+  { to: '/dashboard/papers', label: 'My Question Papers', icon: <FileText className="h-4 w-4" />, end: true, group: 'Workspace' },
+  { to: '/dashboard/downloads', label: 'Downloads', icon: <Download className="h-4 w-4" />, group: 'Workspace' },
+  { to: '/dashboard/subscription', label: 'My Subscription', icon: <ShieldCheck className="h-4 w-4" />, group: 'Billing' },
+  { to: '/dashboard/payments', label: 'Payment History', icon: <Receipt className="h-4 w-4" />, group: 'Billing' },
+  { to: '/dashboard/profile', label: 'Profile & Privacy', icon: <User className="h-4 w-4" />, group: 'Billing' },
+];
+
+const adminNavItemsBn: SidebarNavItem[] = [
   { to: '/admin', label: 'একনজরে', icon: <LayoutDashboard className="h-4 w-4" />, end: true, group: 'সারসংক্ষেপ' },
   { to: '/admin/academic', label: 'পাঠ্যক্রম ও বিষয় ব্যবস্থাপনা', icon: <Layers className="h-4 w-4" />, group: 'ক্যাটালগ' },
   { to: '/admin/admission', label: 'ভর্তি ও AI প্রশ্ন অনুমোদন', icon: <GraduationCap className="h-4 w-4" />, group: 'ক্যাটালগ' },
@@ -175,26 +198,56 @@ const adminNavItems: SidebarNavItem[] = [
   { to: '/admin/settings', label: 'UI থিম ও সেটিংস', icon: <Settings className="h-4 w-4" />, group: 'সিস্টেম' },
 ];
 
+const adminNavItemsEn: SidebarNavItem[] = [
+  { to: '/admin', label: 'Overview', icon: <LayoutDashboard className="h-4 w-4" />, end: true, group: 'Summary' },
+  { to: '/admin/academic', label: 'Curriculum & Subjects', icon: <Layers className="h-4 w-4" />, group: 'Catalog' },
+  { to: '/admin/admission', label: 'Admission & AI Questions', icon: <GraduationCap className="h-4 w-4" />, group: 'Catalog' },
+  { to: '/admin/questions', label: 'All Questions', icon: <BookOpen className="h-4 w-4" />, end: true, group: 'Catalog' },
+  { to: '/admin/questions/new', label: 'Add Question', icon: <FilePlus2 className="h-4 w-4" />, group: 'Catalog' },
+  { to: '/admin/built-in-papers', label: 'Built-In Papers', icon: <FileText className="h-4 w-4" />, group: 'Catalog' },
+  { to: '/admin/learning', label: 'Learning Hub & Notes', icon: <Library className="h-4 w-4" />, group: 'Content & Games' },
+  { to: '/admin/kids-games', label: 'Kids Games Manager', icon: <Gamepad2 className="h-4 w-4" />, group: 'Content & Games' },
+  { to: '/exams/new', label: 'Create Live Exam', icon: <Radio className="h-4 w-4" />, group: 'Platform Tools' },
+  { to: '/slides', label: 'Slide Maker', icon: <Presentation className="h-4 w-4" />, group: 'Platform Tools' },
+  { to: '/leaderboard', label: 'Leaderboard', icon: <Trophy className="h-4 w-4" />, group: 'Platform Tools' },
+  { to: '/admin/plans', label: 'Subscription Plans', icon: <ShieldCheck className="h-4 w-4" />, group: 'Billing' },
+  { to: '/admin/subscribers', label: 'Subscribers', icon: <GraduationCap className="h-4 w-4" />, group: 'Billing' },
+  { to: '/admin/payments', label: 'Payment Approvals', icon: <CreditCard className="h-4 w-4" />, group: 'Billing' },
+  { to: '/admin/users', label: 'Users & Roles', icon: <Users className="h-4 w-4" />, group: 'Platform' },
+  { to: '/admin/website', label: 'Website Content', icon: <Globe className="h-4 w-4" />, group: 'Platform' },
+  { to: '/admin/logs', label: 'Activity Logs', icon: <Activity className="h-4 w-4" />, group: 'System' },
+  { to: '/admin/settings', label: 'UI Theme & Fonts', icon: <Settings className="h-4 w-4" />, group: 'System' },
+];
+
 function NotFoundPage() {
+  const { isEn } = useSiteLang();
   return (
     <div className="min-h-screen bg-[#07090C] text-[#F3EEE3] flex flex-col items-center justify-center px-4 text-center space-y-4 font-bangla">
-      <h1 className="font-display text-3xl font-bold gold-text-gradient">পৃষ্ঠাটি পাওয়া যায়নি</h1>
-      <p className="text-base text-[#B8C0CE]">আপনার অনুসন্ধানকৃত ঠিকানাটি সঠিক নয় বা বিদ্যমান নেই।</p>
+      <h1 className="font-display text-3xl font-bold gold-text-gradient">
+        {isEn ? 'Page Not Found' : 'পৃষ্ঠাটি পাওয়া যায়নি'}
+      </h1>
+      <p className="text-base text-[#B8C0CE]">
+        {isEn
+          ? 'The page you requested does not exist or has been moved.'
+          : 'আপনার অনুসন্ধানকৃত ঠিকানাটি সঠিক নয় বা বিদ্যমান নেই।'}
+      </p>
       <a href="/" className="inline-block rounded-lg gold-btn px-5 py-2.5 text-base font-bold">
-        হোম পেজে ফিরে যান
+        {isEn ? 'Back to Home' : 'হোম পেজে ফিরে যান'}
       </a>
     </div>
   );
 }
 
-export default function App() {
+function AppRoutes() {
+  const { isEn } = useSiteLang();
+  const studentNavItems = isEn ? studentNavItemsEn : studentNavItemsBn;
+  const adminNavItems = isEn ? adminNavItemsEn : adminNavItemsBn;
+  const studentPortalLabel = isEn ? 'Student Portal' : 'শিক্ষার্থী পোর্টাল';
+  const adminPortalLabel = isEn ? 'Admin Console' : 'অ্যাডমিন কনসোল';
+
   return (
-    <QueryClientProvider client={queryClient}>
-      <ThemeProvider>
-        <ToastProvider>
-          <AuthProvider>
-            <BrowserRouter>
-              <Routes>
+    <BrowserRouter>
+      <Routes>
                 {/* Public Marketing & Auth Routes */}
                 <Route element={<PublicLayout />}>
                   <Route path="/" element={<HomePage />} />
@@ -215,7 +268,7 @@ export default function App() {
                 <Route
                   element={
                     <DashboardLayout
-                      portalLabel="শিক্ষার্থী পোর্টাল"
+                      portalLabel={studentPortalLabel}
                       navItems={studentNavItems}
                       homePath="/dashboard"
                       variant="student"
@@ -262,7 +315,7 @@ export default function App() {
                   element={
                     <RequireAuth>
                       <DashboardLayout
-                        portalLabel="শিক্ষার্থী পোর্টাল"
+                        portalLabel={studentPortalLabel}
                         navItems={studentNavItems}
                         homePath="/dashboard"
                         variant="student"
@@ -300,7 +353,7 @@ export default function App() {
                   element={
                     <RequireAdmin>
                       <DashboardLayout
-                        portalLabel="অ্যাডমিন কনসোল"
+                        portalLabel={adminPortalLabel}
                         navItems={adminNavItems}
                         homePath="/admin"
                       />
@@ -328,6 +381,16 @@ export default function App() {
                 <Route path="*" element={<NotFoundPage />} />
               </Routes>
             </BrowserRouter>
+  );
+}
+
+export default function App() {
+  return (
+    <QueryClientProvider client={queryClient}>
+      <ThemeProvider>
+        <ToastProvider>
+          <AuthProvider>
+            <AppRoutes />
           </AuthProvider>
         </ToastProvider>
       </ThemeProvider>
