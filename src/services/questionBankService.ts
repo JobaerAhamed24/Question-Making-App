@@ -184,7 +184,22 @@ export const questionBankService = {
 
   async login(email: string, password: string): Promise<UserProfile> {
     const { user } = await authService.login(email, password);
-    await this.hydrateFromServer();
+    store = {
+      ...createInitialEmptyPublicStore(),
+      academic: store.academic,
+      publicData: store.publicData,
+      user,
+    };
+
+    try {
+      await this.hydrateFromServer();
+    } catch (error) {
+      console.error('[v0] Post-login data hydration failed', error);
+      syncErrorListener?.(
+        new Error('লগইন হয়েছে, তবে কিছু অ্যাকাউন্টের তথ্য লোড হয়নি। পেজ রিফ্রেশ করে আবার চেষ্টা করুন।')
+      );
+    }
+
     notifySync();
     return user;
   },
