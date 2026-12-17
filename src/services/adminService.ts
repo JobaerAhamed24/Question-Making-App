@@ -594,7 +594,7 @@ export const adminService = {
         if (item.options?.length) {
           item.options.forEach((option, index) => {
             optionRows.push({
-              id: option.id || id('opt'),
+              id: id('opt'),
               question_id: questionId,
               option_label: option.label,
               option_text: option.text,
@@ -606,7 +606,7 @@ export const adminService = {
         if (item.subParts?.length) {
           item.subParts.forEach((part, index) => {
             subpartRows.push({
-              id: part.id || id('part'),
+              id: id('part'),
               question_id: questionId,
               subpart_label: part.label,
               prompt: part.prompt,
