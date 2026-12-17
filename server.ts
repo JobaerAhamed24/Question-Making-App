@@ -1,15 +1,23 @@
-import express, { type Request, type Response } from 'express';
+import express, { type NextFunction, type Request, type Response } from 'express';
 import { createServer as createHttpServer } from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
-import { PDFDocument } from 'pdf-lib';
+import type { PDFDocument as PDFDocumentType } from 'pdf-lib';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const PORT = Number(process.env.PORT) || 3000;
+function resolvePort(): number {
+  const idx = process.argv.indexOf('--port');
+  if (idx !== -1 && process.argv[idx + 1]) {
+    const cliPort = Number(process.argv[idx + 1]);
+    if (Number.isFinite(cliPort) && cliPort > 0) return cliPort;
+  }
+  return Number(process.env.PORT) || 3000;
+}
+
+const PORT = resolvePort();
 const PAGES_PER_BATCH = 4;
 const MAX_PDF_BYTES = 35 * 1024 * 1024; // 35MB max raw PDF
 
@@ -66,14 +74,15 @@ interface ExtractPdfRequestBody {
   };
 }
 
-function getGeminiClient(): GoogleGenAI {
+async function getGeminiClient() {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
   if (!apiKey) {
     throw new Error(
       'GEMINI_API_KEY পাওয়া যায়নি। অনুগ্রহ করে Settings > Secrets প্যানেলে আপনার API Key যাচাই করুন।'
     );
   }
-  return new GoogleGenAI({
+  const genaiModule = await import('@google/genai');
+  const ai = new genaiModule.GoogleGenAI({
     apiKey,
     httpOptions: {
       headers: {
@@ -81,6 +90,7 @@ function getGeminiClient(): GoogleGenAI {
       },
     },
   });
+  return { ai, ThinkingLevel: genaiModule.ThinkingLevel, Type: genaiModule.Type };
 }
 
 function stripLeadingQuestionNumber(text: string): string {
@@ -304,87 +314,89 @@ async function generateWithRetry<T>(fn: () => Promise<T>, maxRetries = 2): Promi
   throw lastError;
 }
 
-const PDF_EXTRACTION_SCHEMA = {
-  type: Type.OBJECT,
-  properties: {
-    questions: {
-      type: Type.ARRAY,
-      description: 'All questions extracted accurately from the PDF pages.',
-      items: {
-        type: Type.OBJECT,
-        properties: {
-          questionTypeCode: {
-            type: Type.STRING,
-            description:
-              'One of: mcq, cq, short, broad, fill_blank, true_false, matching, math, image_based',
-          },
-          language: {
-            type: Type.STRING,
-            description: 'bn for Bengali questions, en for English questions',
-          },
-          prompt: {
-            type: Type.STRING,
-            description:
-              'The clean question text WITHOUT any leading question number like 1., ১., ০৫., Q1:, etc.',
-          },
-          stimulus: {
-            type: Type.STRING,
-            description: 'Creative question stem / passage (উদ্দীপক) if CQ, otherwise empty string.',
-          },
-          equationLatex: {
-            type: Type.STRING,
-            description: 'Main mathematical formula or equation if math type, otherwise empty string.',
-          },
-          marks: {
-            type: Type.INTEGER,
-            description: 'Numeric marks for the question (e.g., 1 for MCQ, 10 for CQ, 2 for short).',
-          },
-          difficulty: {
-            type: Type.STRING,
-            description: 'easy, medium, or hard',
-          },
-          correctAnswerText: {
-            type: Type.STRING,
-            description: 'Correct answer or model answer if visible or solvable.',
-          },
-          explanation: {
-            type: Type.STRING,
-            description: 'Short solution or explanation if available in the PDF.',
-          },
-          options: {
-            type: Type.ARRAY,
-            description: 'MCQ options (empty array if not MCQ).',
-            items: {
-              type: Type.OBJECT,
-              properties: {
-                label: { type: Type.STRING },
-                text: { type: Type.STRING },
-                isCorrect: { type: Type.BOOLEAN },
+function buildPdfExtractionSchema(TypeEnum: typeof import('@google/genai').Type) {
+  return {
+    type: TypeEnum.OBJECT,
+    properties: {
+      questions: {
+        type: TypeEnum.ARRAY,
+        description: 'All questions extracted accurately from the PDF pages.',
+        items: {
+          type: TypeEnum.OBJECT,
+          properties: {
+            questionTypeCode: {
+              type: TypeEnum.STRING,
+              description:
+                'One of: mcq, cq, short, broad, fill_blank, true_false, matching, math, image_based',
+            },
+            language: {
+              type: TypeEnum.STRING,
+              description: 'bn for Bengali questions, en for English questions',
+            },
+            prompt: {
+              type: TypeEnum.STRING,
+              description:
+                'The clean question text WITHOUT any leading question number like 1., ১., ০৫., Q1:, etc.',
+            },
+            stimulus: {
+              type: TypeEnum.STRING,
+              description: 'Creative question stem / passage (উদ্দীপক) if CQ, otherwise empty string.',
+            },
+            equationLatex: {
+              type: TypeEnum.STRING,
+              description: 'Main mathematical formula or equation if math type, otherwise empty string.',
+            },
+            marks: {
+              type: TypeEnum.INTEGER,
+              description: 'Numeric marks for the question (e.g., 1 for MCQ, 10 for CQ, 2 for short).',
+            },
+            difficulty: {
+              type: TypeEnum.STRING,
+              description: 'easy, medium, or hard',
+            },
+            correctAnswerText: {
+              type: TypeEnum.STRING,
+              description: 'Correct answer or model answer if visible or solvable.',
+            },
+            explanation: {
+              type: TypeEnum.STRING,
+              description: 'Short solution or explanation if available in the PDF.',
+            },
+            options: {
+              type: TypeEnum.ARRAY,
+              description: 'MCQ options (empty array if not MCQ).',
+              items: {
+                type: TypeEnum.OBJECT,
+                properties: {
+                  label: { type: TypeEnum.STRING },
+                  text: { type: TypeEnum.STRING },
+                  isCorrect: { type: TypeEnum.BOOLEAN },
+                },
+                required: ['label', 'text', 'isCorrect'],
               },
-              required: ['label', 'text', 'isCorrect'],
+            },
+            subParts: {
+              type: TypeEnum.ARRAY,
+              description: 'CQ sub-parts like ক, খ, গ, ঘ (empty array if not CQ).',
+              items: {
+                type: TypeEnum.OBJECT,
+                properties: {
+                  label: { type: TypeEnum.STRING },
+                  prompt: { type: TypeEnum.STRING },
+                  marks: { type: TypeEnum.INTEGER },
+                  answer: { type: TypeEnum.STRING },
+                },
+                required: ['label', 'prompt', 'marks', 'answer'],
+              },
             },
           },
-          subParts: {
-            type: Type.ARRAY,
-            description: 'CQ sub-parts like ক, খ, গ, ঘ (empty array if not CQ).',
-            items: {
-              type: Type.OBJECT,
-              properties: {
-                label: { type: Type.STRING },
-                prompt: { type: Type.STRING },
-                marks: { type: Type.INTEGER },
-                answer: { type: Type.STRING },
-              },
-              required: ['label', 'prompt', 'marks', 'answer'],
-            },
-          },
+          required: ['questionTypeCode', 'language', 'prompt', 'marks', 'difficulty'],
         },
-        required: ['questionTypeCode', 'language', 'prompt', 'marks', 'difficulty'],
       },
     },
-  },
-  required: ['questions'],
-};
+    required: ['questions'],
+  };
+}
 
 async function startServer() {
   const app = express();
@@ -415,16 +427,19 @@ async function startServer() {
       return;
     }
 
-    let ai: GoogleGenAI;
+    let geminiCtx: Awaited<ReturnType<typeof getGeminiClient>>;
     try {
-      ai = getGeminiClient();
+      geminiCtx = await getGeminiClient();
     } catch (err) {
       const formatted = formatGeminiErrorMessage(err);
       res.status(formatted.status).json({ error: formatted.message });
       return;
     }
+    const { ai, ThinkingLevel, Type } = geminiCtx;
+    const extractionSchema = buildPdfExtractionSchema(Type);
 
-    let sourceDoc: PDFDocument;
+    const { PDFDocument } = await import('pdf-lib');
+    let sourceDoc: PDFDocumentType;
     try {
       sourceDoc = await PDFDocument.load(pdfBytes, { ignoreEncryption: true });
     } catch {
@@ -545,7 +560,7 @@ async function startServer() {
               systemInstruction,
               thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
               responseMimeType: 'application/json',
-              responseSchema: PDF_EXTRACTION_SCHEMA,
+              responseSchema: extractionSchema,
             },
           })
         );
@@ -590,6 +605,7 @@ async function startServer() {
   });
 
   if (process.env.NODE_ENV !== 'production') {
+<<<<<<< HEAD
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
       server: {
@@ -597,8 +613,32 @@ async function startServer() {
         hmr: process.env.DISABLE_HMR === 'true' ? false : { server: httpServer },
       },
       appType: 'spa',
+=======
+    const hmrDisabled = process.env.DISABLE_HMR === 'true';
+    const vitePromise = (async () => {
+      const { createServer: createViteServer } = await import('vite');
+      return createViteServer({
+        server: {
+          middlewareMode: true,
+          ...(hmrDisabled ? { hmr: false, ws: false } : {}),
+        },
+        appType: 'spa',
+      });
+    })();
+
+    vitePromise.catch((err) => {
+      console.error('Failed to initialize Vite middleware:', err);
     });
-    app.use(vite.middlewares);
+
+    app.use(async (req: Request, res: Response, next: NextFunction) => {
+      try {
+        const vite = await vitePromise;
+        vite.middlewares(req, res, next);
+      } catch (err) {
+        next(err);
+      }
+>>>>>>> d747a1fac1eb7d835862b5e2e798c8bb36bdea9c
+    });
   } else {
     const distDir = path.resolve(__dirname, 'dist');
     app.use(express.static(distDir));
